@@ -1,3 +1,10 @@
+rivendell (@VERSION@-7) unstable; urgency=high
+
+  * Track scheduler rotation and timed PAD migrations in the generic
+    CyberComp schema registry, independent of upstream schema numbers.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
 rivendell (@VERSION@-6) unstable; urgency=high
 
   * Stop stale playback position updates when reusing an audio deck.

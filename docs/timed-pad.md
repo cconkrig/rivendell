@@ -2,8 +2,9 @@
 
 This feature uses CyberComp tables independent of Rivendell's schema number.
 Rivendell remains at schema 377. Run `sudo rddbmgr --modify` before starting
-the updated applications; it creates `CYBERCOMP_SCHEMA` (timed_pad version 1)
-and `CYBERCOMP_TIMED_PAD`. The command is idempotent. Back up the database
+the updated applications; it creates `CYBERCOMP_SCHEMA` with component rows
+for scheduler rotation and timed PAD (both version 1), plus their data tables.
+The command is idempotent. Back up the database
 before deployment. Future upstream schema migrations can advance VERSION.DB
 without consuming the CyberComp version number. Older upstream binaries ignore
 the CyberComp tables and leave saved timed PAD lists in place.

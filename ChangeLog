@@ -25226,3 +25226,5 @@
 	* Moved timed PAD data to separately versioned CyberComp tables so
 	  upstream Rivendell schema numbers remain available.
 	* Updated cut copying, recording resets and removal for the new store.
+	* Registered scheduler rotation and timed PAD in the generic
+	  CYBERCOMP_SCHEMA migration table.
