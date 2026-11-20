@@ -1,0 +1,87 @@
+{
+  "run_id": "20261025-145339-bbb51e",
+  "work": "/tmp/rivendell-timed-pad-e2e-20261025-145339-bbb51e",
+  "database": "rivendell_test_timed_pad_e2e_4b34932bfb",
+  "parent_network_namespace": "net:[4026531833]",
+  "network_namespace": "net:[4026532241]",
+  "production_access": false,
+  "fixture_seconds": 5400,
+  "status": "PASS",
+  "analysis": {
+    "audio_windows": [
+      {
+        "stage": "original",
+        "scenario": "pause_resume",
+        "expected_hz": 330,
+        "recorded_hz": 330,
+        "rms": 4633.659926424251
+      },
+      {
+        "stage": "original",
+        "scenario": "midpoint",
+        "expected_hz": 660,
+        "recorded_hz": 660,
+        "rms": 4633.655474622601
+      },
+      {
+        "stage": "original",
+        "scenario": "near_end",
+        "expected_hz": 880,
+        "recorded_hz": 880,
+        "rms": 4633.67735899361
+      },
+      {
+        "stage": "roundtrip",
+        "scenario": "pause_resume",
+        "expected_hz": 330,
+        "recorded_hz": 330,
+        "rms": 4633.659926424251
+      },
+      {
+        "stage": "roundtrip",
+        "scenario": "midpoint",
+        "expected_hz": 660,
+        "recorded_hz": 660,
+        "rms": 4633.655474622601
+      },
+      {
+        "stage": "roundtrip",
+        "scenario": "near_end",
+        "expected_hz": 880,
+        "recorded_hz": 880,
+        "rms": 4633.677241142647
+      }
+    ],
+    "pause_checks": [
+      {
+        "stage": "original",
+        "recorded_rms": 0.0,
+        "hold_seconds": 7.001996363000217,
+        "no_future_song_PAD": true
+      },
+      {
+        "stage": "roundtrip",
+        "recorded_rms": 0.0,
+        "hold_seconds": 7.00604444199962,
+        "no_future_song_PAD": true
+      }
+    ],
+    "pad_updates": 28,
+    "capture": {
+      "start_monotonic": 8703.392790702,
+      "frames": 11935744,
+      "sample_rate": 48000,
+      "dropped_frames": 0
+    },
+    "playback_checks": 104,
+    "shipped_pypad_consumer_verified": true,
+    "full_duration_files_verified": 4,
+    "decoded_PCM_SHA256": {
+      "original-show.wav": "2a848e29b3658d89cebcbb24fe39e9a8b660ccee879bb8aec01fb4b14345ef20",
+      "rendered-show.wav": "2a848e29b3658d89cebcbb24fe39e9a8b660ccee879bb8aec01fb4b14345ef20",
+      "audio/810001_001.wav": "2a848e29b3658d89cebcbb24fe39e9a8b660ccee879bb8aec01fb4b14345ef20",
+      "audio/810002_001.wav": "2a848e29b3658d89cebcbb24fe39e9a8b660ccee879bb8aec01fb4b14345ef20"
+    }
+  },
+  "services_stopped": true
+}

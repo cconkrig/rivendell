@@ -1,0 +1,20 @@
+make: Entering directory '/tmp/rivendell-position-20261112/lib'
+  CXX      rdcdripper.lo
+  CXX      rdevent_line.lo
+  CXX      rdschedgeneration.lo
+  CXX      rdsvc.lo
+  CXX      rdschedhistoryretention.lo
+  CXXLD    librd.la
+make: Leaving directory '/tmp/rivendell-position-20261112/lib'
+make: Entering directory '/tmp/rivendell-position-20261112/tests'
+  CXX      scheduler_generation_test.o
+  CXXLD    scheduler_generation_test
+make: Leaving directory '/tmp/rivendell-position-20261112/tests'
+make: Entering directory '/tmp/rivendell-position-20261112/lib'
+  CXX      rdschedhistoryretention.lo
+  CXXLD    librd.la
+make: Leaving directory '/tmp/rivendell-position-20261112/lib'
+make: Entering directory '/tmp/rivendell-position-20261112/tests'
+  CXX      scheduler_generation_test.o
+  CXXLD    scheduler_generation_test
+make: Leaving directory '/tmp/rivendell-position-20261112/tests'

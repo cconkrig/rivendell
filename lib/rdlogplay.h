@@ -25,6 +25,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QMap>
 #include <QObject>
 #include <QSignalMapper>
 #include <QTimer>
@@ -39,6 +40,7 @@
 #include <rdplay_deck.h>
 #include <rdsimpleplayer.h>
 #include <rdunixsocket.h>
+#include <rdtimedpad.h>
 
 //
 // Widget Settings
@@ -52,6 +54,9 @@
 class RDLogPlay : public RDLogModel
 {
  Q_OBJECT
+  friend class RDLogPlayLoadGateTest;
+  friend class RDTimedPadIntegrationTest;
+  friend class RDVoiceTrackAudioTest;
  public:
   RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *parent);
   QString serviceName() const;
@@ -114,6 +119,7 @@ class RDLogPlay : public RDLogModel
 
  public slots:
   void setSlotQuantity(int slot_quan);
+  void changeCurrentDate(const QDate &date);
 
  private slots:
   void transTimerData();
@@ -129,6 +135,10 @@ class RDLogPlay : public RDLogModel
   void macroFinishedData();
   void macroStoppedData();
   void timescalingSupportedData(int card,bool state);
+  void playLoadedData(unsigned serial);
+  void playLoadFailedData(unsigned serial);
+  void caeConnectionData(bool state);
+  void playLoadTimeoutData(int serial);
   void auditionStartedData();
   void auditionStoppedData();
   void notificationReceivedData(RDNotification *notify);
@@ -169,6 +179,11 @@ class RDLogPlay : public RDLogModel
   bool StartEvent(int line,RDLogLine::TransType trans_type,int trans_length,
 		  RDLogLine::StartSource src,int mport=-1,int duck_length=0);
   bool StartAudioEvent(int line);
+  void TransitionRunningEvents(RDLogLine::TransType trans_type,
+			       int trans_length);
+  bool StartLoadedAudioEvent(unsigned serial);
+  void CancelPendingPlayLoads(int line=-1);
+  void FailPendingPlayLoad(unsigned serial,const QString &reason);
   void CleanupEvent(int id);
   void UpdateStartTimes();
   void FinishEvent(int line);
@@ -251,14 +266,31 @@ class RDLogPlay : public RDLogModel
   unsigned play_next_cartnum;
   unsigned play_prevnow_cartnum;
   unsigned play_prevnext_cartnum;
+  QMap<int,RDTimedPad> play_timed_pad;
+  QMap<int,QDateTime> play_timed_pad_start;
+  QString play_prev_pad_key;
   RDSimplePlayer *play_audition_player;
   int play_audition_line;
   bool play_audition_head_played;
   int play_audition_preroll;
   RDEventPlayer *play_event_player;
   RDUnixSocket *play_pad_socket[2];
+  struct PendingPlayLoad {
+    int line;
+    int entry_id;
+    int generation;
+    RDLogLine::TransType trans_type;
+    int trans_length;
+    RDLogLine::StartSource source;
+    int duck_length;
+    RDPlayDeck *deck;
+  };
+  QMap<unsigned,PendingPlayLoad> play_pending_loads;
+  QMap<unsigned,QTimer *> play_pending_load_timers;
+  int play_load_generation;
   bool play_hours[24];
   int play_slot_quantity;
+  QDate play_current_date;
 };
 
 

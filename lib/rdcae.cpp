@@ -190,7 +190,7 @@ bool RDCae::connectHost(QString *err_msg)
   int count=10;
   struct sockaddr_in sa;
   QTimer *timer=new QTimer(this);
-
+  timer->setTimerType(Qt::PreciseTimer);
   connect(timer,SIGNAL(timeout()),this,SLOT(readyData()));
   timer->start(CAE_POLL_INTERVAL);
   memset(&sa,0,sizeof(sa));
@@ -268,6 +268,24 @@ unsigned RDCae::loadPlay(unsigned card,unsigned port,const QString &name)
 void RDCae::unloadPlay(unsigned serial)
 {
   SendCommand(QString().sprintf("UP %u!",serial));
+}
+
+
+void RDCae::cancelPlayLoad(unsigned serial)
+{
+  __RDCae_PlayChannel *chan=cae_play_channels.value(serial);
+
+  if(chan==NULL) {
+    return;
+  }
+  SendCommand(QString().sprintf("UP %u!",serial));
+  int card=chan->card();
+  int port=chan->port();
+  delete chan;
+  cae_play_channels.remove(serial);
+  if(!playPortStatus(card,port)) {
+    emit playPortStatusChanged(card,port,false);
+  }
 }
 
 
@@ -483,12 +501,37 @@ void RDCae::readyData()
       }
     }
   }
+  else {
+    if(n==0) {
+      cae_connected=false;
+      emit isConnected(false);
+    }
+  }
 }
 
 
 void RDCae::SendCommand(QString cmd)
 {
   write(cae_socket,cmd.toUtf8().constData(),cmd.toUtf8().length());
+}
+
+
+bool RDCae::parseLoadPlayReply(const QString &cmd,unsigned *serial,
+				bool *success)
+{
+  QStringList cmds=cmd.split(" ",QString::SkipEmptyParts);
+  bool ok=false;
+  if((cmds.size()!=6)||(cmds.at(0)!="LP")||
+     ((cmds.at(5)!="+")&&(cmds.at(5)!="-"))) {
+    return false;
+  }
+  unsigned reply_serial=cmds.at(1).toUInt(&ok);
+  if(!ok) {
+    return false;
+  }
+  *serial=reply_serial;
+  *success=(cmds.at(5)=="+");
+  return true;
 }
 
 
@@ -499,16 +542,24 @@ void RDCae::DispatchCommand(const QString &cmd)
   bool was_processed=false;
   bool ok=false;
 
+  if(cmds.isEmpty()) {
+    return;
+  }
+
   if((cmds.at(0)=="PW")&&(cmds.size()==2)) {   // Password Response
     emit isConnected(cmds.at(1)=="+");
     was_processed=true;
   }
 
-  if((cmds.at(0),"LP")&&(cmds.size()==6)) {   // Load Play
-    unsigned serial=cmds.at(1).toUInt(&ok);
-    if(ok) {
-      emit playLoaded(serial);
-    }
+  unsigned load_serial=0;
+  bool load_success=false;
+  if(parseLoadPlayReply(cmd,&load_serial,&load_success)) {   // Load Play
+      if(load_success) {
+        emit playLoaded(load_serial);
+      }
+      else {
+        emit playLoadFailed(load_serial);
+      }
     was_processed=true;
   }
 

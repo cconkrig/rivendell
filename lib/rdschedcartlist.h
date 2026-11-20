@@ -23,6 +23,7 @@
 #define RDSCHEDCARTLIST_H
 
 #include <qlist.h>
+#include <qset.h>
 #include <qstringlist.h>
 
 class RDSchedCartList
@@ -37,6 +38,12 @@ class RDSchedCartList
    bool removeIfCode(int itemnumber,const QString &test_code);
    bool itemHasCode(int itemnumber,const QString &test_code);
    bool itemHasCodes(int itemnumber,const QStringList &test_codes);
+   void retainWithCodes(const QStringList &test_codes);
+   void removeWithCode(const QString &test_code);
+   void removeWithArtists(const QStringList &artists);
+   void removeWithTitles(const QStringList &titles);
+   QList<unsigned> cartNumbers() const;
+   int itemIndex(unsigned cartnumber) const;
    unsigned getItemCartNumber(int itemnumber);
    int getItemCartLength(int itemnumber);
    int getItemStackid(int itemnumber);
@@ -60,6 +67,7 @@ class RDSchedCartList
    QStringList list_savetitle;
    QList<QStringList> list_schedcodes;
    QList<QStringList> list_saveschedcodes;
+   void retainIndices(const QList<int> &indices);
 };
 
 

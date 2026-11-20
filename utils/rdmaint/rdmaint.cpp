@@ -41,6 +41,7 @@
 #include <rdmaint.h>
 #include <rdpodcast.h>
 #include <rdrehash.h>
+#include <rdschedhistoryretention.h>
 #include <rdurl.h>
 
 MainObject::MainObject(QObject *parent)
@@ -309,67 +310,11 @@ void MainObject::PurgeWebapiAuths()
 void MainObject::PurgeStacks()
 {
   PrintMessage("Starting PurgeStacks()");
-
-  QString sql;
-  RDSqlQuery *q;
-  RDSqlQuery *q1;
-  RDSqlQuery *q2;
-  int stackid;
-  int stacksize;
-  int artistsep=50000;
-  int titlesep=50000;
-
-  sql="select MAX(`ARTISTSEP`) from `CLOCKS`";
-  q=new RDSqlQuery(sql);
-  if(q->next()) {
-    artistsep=q->value(0).toInt();
+  QString error;
+  if(!RDSchedHistoryRetention::purge(&error)) {
+    PrintMessage(error);
+    return;
   }
-  delete q;
-
-  sql="select MAX(`TITLE_SEP`) from `EVENTS`";
-  q=new RDSqlQuery(sql);
-  if(q->next()) {
-    titlesep=q->value(0).toInt();
-  }
-  delete q;
-
-  stacksize=(artistsep<titlesep)?titlesep:artistsep;
-
-  sql="select `NAME` from `SERVICES`";
-  q=new RDSqlQuery(sql);
-  while(q->next()) {
-    sql=QString("select MAX(`SCHED_STACK_ID`) from `STACK_LINES` where ")+
-      "`SERVICE_NAME`='"+RDEscapeString(q->value(0).toString())+"'";
-    q1=new RDSqlQuery(sql);
-    if (q1->next()) {
-      stackid=q1->value(0).toUInt();
-      if (stackid-stacksize > 0) {
-        sql=QString("select `ID` from `STACK_LINES` where ")+
-	  "`SERVICE_NAME`='"+RDEscapeString(q->value(0).toString())+"' && "+
-	  QString::asprintf("`SCHED_STACK_ID`<=%d",stackid-stacksize);
-	q2=new RDSqlQuery(sql);
-	while(q2->next()) {
-	  sql=QString("delete from `STACK_SCHED_CODES` where ")+
-	    QString::asprintf("`STACK_LINES_ID`=%u",q2->value(0).toUInt());
-	  RDSqlQuery::apply(sql);
-	}
-	delete q2;
-        sql=QString("delete from `STACK_LINES` where ")+
-	  "`SERVICE_NAME`='"+RDEscapeString(q->value(0).toString())+"' && "+
-	  QString::asprintf("`SCHED_STACK_ID`<=%d",stackid-stacksize);
-	RDSqlQuery::apply(sql);
-
-        sql=QString("update `STACK_LINES` set ")+
-	  QString::asprintf("`SCHED_STACK_ID`=`SCHED_STACK_ID`-%d where ",
-			    stackid-stacksize)+
-	  "SERVICE_NAME='"+RDEscapeString(q->value(0).toString())+"'";
-        RDSqlQuery::apply(sql);
-      }
-    }
-    delete q1;
-  }
-  delete q;
-
   PrintMessage("Completed PurgeStacks()");
 }
 

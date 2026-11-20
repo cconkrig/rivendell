@@ -20,6 +20,7 @@
 
 #include <QApplication>
 #include <QMessageBox>
+#include <memory>
 
 #include "rdapplication.h"
 #include "rdclock.h"
@@ -30,6 +31,7 @@
 #include "rdescape_string.h"
 #include "rdevent_line.h"
 #include "rdlogmodel.h"
+#include "rdschedgeneration.h"
 #include "rdsvc.h"
 #include "rdweb.h"
 
@@ -889,7 +891,7 @@ bool RDSvc::import(ImportSource src,const QDate &date,const QString &break_str,
 
 bool RDSvc::generateLog(const QDate &date,const QString &logname,
 			const QString &nextname,QString *report,RDUser *user,
-			QString *err_msg)
+			QString *err_msg,RDSchedulerServiceLock *scheduler_lock)
 {
   QString sql;
   RDSqlQuery *q;
@@ -900,6 +902,26 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
 
   if((!date.isValid()||logname.isEmpty())) {
     return false;
+  }
+  std::unique_ptr<RDSchedulerServiceLock> owned_scheduler_lock;
+  if(scheduler_lock==NULL) {
+    owned_scheduler_lock.reset(new RDSchedulerServiceLock(svc_name,err_msg));
+    scheduler_lock=owned_scheduler_lock.get();
+  }
+  if(!scheduler_lock->protects(svc_name)) {
+    *err_msg=tr("Scheduler lock belongs to a different service.");
+    return false;
+  }
+  if(!scheduler_lock->isStillHeld(err_msg)) {
+    return false;
+  }
+
+  // Validate readable/writable rotation state before replacing an existing log.
+  const bool bypass=bypassMode();
+  std::unique_ptr<RDSchedGeneration> generation;
+  if(!bypass) {
+    generation.reset(new RDSchedGeneration(svc_name,scheduler_lock));
+    if(!generation->isReady(err_msg)||!generation->checkpoint(err_msg)) return false;
   }
 
   emit generationProgress(0);
@@ -914,10 +936,30 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
       delete log_lock;
       return false;
     }
-    RDLog::remove(logname,svc_station,user,svc_config);
+    if(!scheduler_lock->isStillHeld(err_msg)) {
+      delete log_lock;
+      return false;
+    }
+    if(!RDLog::remove(logname,svc_station,user,svc_config)) {
+      *err_msg=tr("Unable to remove the existing log's voice tracks.");
+      delete log_lock;
+      return false;
+    }
     delete log_lock;
   }
-  RDLog::create(logname,svc_name,date,"RDLogManager",err_msg,svc_config);
+  else {
+    RDLog previous_log(logname);
+    if(previous_log.removeTracks(svc_station,user,svc_config)<0) {
+      *err_msg=tr("Unable to remove the existing log's voice tracks.");
+      return false;
+    }
+  }
+  if(!scheduler_lock->isStillHeld(err_msg)) {
+    return false;
+  }
+  if(!RDLog::create(logname,svc_name,date,"RDLogManager",err_msg,svc_config)) {
+    return false;
+  }
   log_lock=new RDLogLock(logname,user,svc_station,this);
   if(!TryLock(log_lock,err_msg)) {
     delete log_lock;
@@ -933,7 +975,7 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
   emit generationProgress(1);
   qApp->processEvents();
 
-  if(bypassMode()) {
+  if(bypass) {
     //
     // Generate Single Music Import Event
     //
@@ -962,15 +1004,41 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
     // Generate Grid Events
     //
     for(int i=0;i<24;i++) {
+      if(!scheduler_lock->isStillHeld(err_msg)) {
+        delete log;
+        delete log_lock;
+        return false;
+      }
       sql=QString("select `CLOCK_NAME` from `SERVICE_CLOCKS` where ")+
 	"(`SERVICE_NAME`='"+RDEscapeString(svc_name)+"')&&"+
 	QString::asprintf("(`HOUR`=%d)",24*(date.dayOfWeek()-1)+i);
-      q=new RDSqlQuery(sql);
+      q=new RDSqlQuery(sql,false);
+      if(!q->isActive()) {
+        *err_msg=tr("Unable to read service clocks.");
+        delete q;
+        delete log;
+        delete log_lock;
+        return false;
+      }
       if(q->first()) {
 	if((!q->value(0).isNull())&&(!q->value(0).toString().isEmpty())) {
 	  clock.setClockName(q->value(0).toString());
-	  clock.load();
-	  clock.generateLog(i,logname,svc_name,report);
+	  if(!clock.load()) {
+	    *err_msg=tr("Unable to load service clock: ")+clock.clockName();
+	    delete q;
+	    delete log;
+	    delete log_lock;
+	    return false;
+	  }
+	  if(!clock.generateLog(i,logname,svc_name,report,generation.get())) {
+	    if(err_msg->isEmpty()) {
+	      *err_msg=tr("Scheduler generation failed; see the generation report for details.");
+	    }
+	    delete q;
+	    delete log;
+	    delete log_lock;
+	    return false;
+	  }
 	  clock.clear();
 	}
       }
@@ -1736,7 +1804,11 @@ void RDSvc::remove(const QString &name)
   delete q;
   sql=QString("delete from `STACK_LINES` where ")+
     "`SERVICE_NAME`='"+RDEscapeString(name)+"'";
-  RDSqlQuery::apply(sql);
+  if(RDSqlQuery::apply(sql)) {
+    sql=QString("delete from `RDX_9F3A2D71_SCHED_ROTATION` where ")+
+      "`SERVICE_NAME`='"+RDEscapeString(name)+"'";
+    RDSqlQuery::apply(sql);
+  }
 
   sql=QString("delete from `ELR_LINES` where ")+
     "`SERVICE_NAME`='"+RDEscapeString(name)+"'";

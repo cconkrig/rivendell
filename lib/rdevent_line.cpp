@@ -19,6 +19,9 @@
 //
 
 #include <QObject>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSet>
 
 #include "rdapplication.h"
 #include "rdconf.h"
@@ -29,6 +32,7 @@
 #include "rdevent_line.h"
 #include "rdeventimportlist.h"
 #include "rdschedcartlist.h"
+#include "rdschedgeneration.h"
 
 RDEventLine::RDEventLine(RDStation *station)
 {
@@ -459,7 +463,8 @@ bool RDEventLine::save(RDConfig *config)
 
 
 bool RDEventLine::generateLog(const QString &logname,const QString &svcname,
-			      const QString &clockname,QString *report)
+			      const QString &clockname,QString *report,
+			      RDSchedGeneration *generation)
 {
   QString sql;
   RDSqlQuery *q;
@@ -589,7 +594,10 @@ bool RDEventLine::generateLog(const QString &logname,const QString &svcname,
   // Music Scheduler 
   //
   if(event_import_source == RDEventLine::Scheduler) {
-    GenerateMusicSchedEvent(state,logname,svcname,clockname,report);
+    if(!GenerateMusicSchedEvent(state,logname,svcname,clockname,report,generation)) {
+      delete state;
+      return false;
+    }
   }
 
   //
@@ -1057,21 +1065,36 @@ QString RDEventLine::propertiesText(int prepos_msec,
 }
 
 
-void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
-					  const QString &logname,
-					  const QString &svcname,
-					  const QString &clockname,
-					  QString *report)
+bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
+				  const QString &logname,
+				  const QString &svcname,
+				  const QString &clockname,
+				  QString *report,
+				  RDSchedGeneration *generation)
 {
-  QString sql;
-  RDSqlQuery *q=NULL;
-  RDSqlQuery *q1=NULL;
   int artistsep;
   int titlesep;
-  int stackid;
-  int counter;   		
   RDLogLine::Source source=RDLogLine::Music;
-    
+  RDSchedGeneration *local_generation=NULL;
+  RDSchedulerServiceLock *local_lock=NULL;
+  if(generation==NULL) {
+    QString lock_error;
+    local_lock=new RDSchedulerServiceLock(svcname,&lock_error);
+    if(!local_lock->isLocked()) {
+      *report+=rda->timeString(state->start_time)+" "+QObject::tr("Scheduler lock failed: ")+lock_error+"\n";
+      delete local_lock;
+      return false;
+    }
+    local_generation=new RDSchedGeneration(svcname,local_lock);
+    generation=local_generation;
+  }
+  QString generation_error;
+  if(!generation->isReady(&generation_error)) {
+    *report+=rda->timeString(state->start_time)+" "+QObject::tr("Scheduler context load failed: ")+generation_error+"\n";
+    delete local_generation;
+    delete local_lock;
+    return false;
+  }
   state->start_time=state->start_time.addMSecs(state->length);
 
   if(event_artist_sep>=-1 && event_artist_sep<=50000) {
@@ -1088,42 +1111,20 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     titlesep = 100;
   }
 
-  //
-  // Get next stack id from the stack
-  //
-  sql=QString("select ")+
-    "MAX(`SCHED_STACK_ID`) "+
-    "from `STACK_LINES` where "+
-    "`SERVICE_NAME`='"+RDEscapeString(svcname)+"'";
-  q=new RDSqlQuery(sql);
-  if (q->next()) { 
-    stackid=q->value(0).toUInt();
-  }
-  else { 
-    stackid=0;
-  }
-  stackid++;    
-  delete q;
-      
-  //
-  // Load all carts in requested group into schedCL
-  //
-  sql=QString("select `NUMBER`,`ARTIST`,`TITLE`,")+
-    "CONCAT(GROUP_CONCAT(RPAD(`SC`.`SCHED_CODE`,11,'|') separator ''),'.') as `SCHED_CODES`"+
-    " from `CART` LEFT JOIN `CART_SCHED_CODES` AS `SC` on (`NUMBER`=`SC`.`CART_NUMBER`)"+
-    " where `GROUP_NAME`='"+RDEscapeString(schedGroup())+"'"+
-    " group by `NUMBER`";
+  int stackid=generation->nextStackId();
   RDSchedCartList *schedCL=new RDSchedCartList();
-  q=new RDSqlQuery(sql);
-  while(q->next()) {
-    QStringList codes=q->value(3).toString().split("|",QString::SkipEmptyParts);
-    if((codes.size()>0)&&(codes.last()==".")) {
-      codes.removeLast();
-    }
-    schedCL->
-      insertItem(q->value(0).toUInt(),0,0,q->value(1).toString(),q->value(2).toString(),codes);
+  const QList<RDSchedGeneration::Cart> &carts=generation->carts(schedGroup());
+  if(!generation->isReady(&generation_error)) {
+    *report+=rda->timeString(state->start_time)+" "+QObject::tr("Scheduler context load failed: ")+generation_error+"\n";
+    delete schedCL;
+    delete local_generation;
+    delete local_lock;
+    return false;
   }
-  delete q;
+  for(int i=0;i<carts.size();i++) {
+    schedCL->insertItem(carts.at(i).number,0,0,carts.at(i).artist,
+                        carts.at(i).title,carts.at(i).codes);
+  }
 
   //////////////////////////////////
   //                              //
@@ -1140,15 +1141,43 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     if(event_have_code2!="") {
       codes << event_have_code2;
     }
-    for(counter=0;counter<schedCL->getNumberOfItems();counter++) { 
-      if(!schedCL->itemHasCodes(counter,codes)) {
-	schedCL->removeItem(counter);
-	counter--;
-      }
-    }
+    schedCL->retainWithCodes(codes);
   }
 
   if(schedCL->getNumberOfItems()) {
+    // Permanent code bans must not hold a rotation open forever. Temporary
+    // artist/title/code restrictions still leave their blocked carts waiting.
+    const QList<unsigned> base_rotation_members=schedCL->cartNumbers();
+    const QSet<unsigned> base_rotation_set(base_rotation_members.begin(),base_rotation_members.end());
+    QSet<unsigned> rotation_set=base_rotation_set;
+    const QList<RDSchedGeneration::Rule> &rules=generation->rules(clockname);
+    QStringList excluded_codes;
+    for(int i=0;i<rules.size();i++) {
+      if(rules.at(i).max_row==0) {
+        bool applies_to_pool=false;
+        for(int j=0;j<carts.size();j++) {
+          if(base_rotation_set.contains(carts.at(j).number)&&
+             carts.at(j).codes.contains(rules.at(i).code)) {
+            rotation_set.remove(carts.at(j).number);
+            applies_to_pool=true;
+          }
+        }
+        // An unrelated clock ban must not start another rotation of this pool.
+        if(applies_to_pool) excluded_codes << rules.at(i).code;
+      }
+    }
+    QList<unsigned> rotation_members=rotation_set.values();
+    QStringList pool_codes;
+    if(!HaveCode().trimmed().isEmpty()) pool_codes << HaveCode().trimmed().toUpper();
+    if(!HaveCode2().trimmed().isEmpty()) pool_codes << HaveCode2().trimmed().toUpper();
+    pool_codes.removeDuplicates();
+    pool_codes.sort();
+    excluded_codes.removeDuplicates();
+    excluded_codes.sort();
+    QJsonArray pool_identity;
+    pool_identity.append(schedGroup());
+    for(int i=0;i<pool_codes.size();i++) pool_identity.append(pool_codes.at(i));
+    if(!excluded_codes.isEmpty()) pool_identity.append(QJsonArray::fromStringList(excluded_codes));
     //
     // Title separation
     //
@@ -1157,19 +1186,13 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     //
     if(titlesep>=0) {
       schedCL->save();		  
-      sql=QString("select `TITLE` from `STACK_LINES` where ")+
-	"`SERVICE_NAME`='"+RDEscapeString(svcname)+"' && "+
-	QString::asprintf("`SCHED_STACK_ID` >= %d",stackid-titlesep);
-      q=new RDSqlQuery(sql);
-      while (q->next()) {
-	for(counter=0;counter<schedCL->getNumberOfItems();counter++) { 
-	  if(q->value(0).toString()==schedCL->getItemTitle(counter)) {
-	    schedCL->removeItem(counter);
-	    counter--;
-	  }
-	}
+      QStringList used_titles;
+      const QList<RDSchedGeneration::History> history=
+        generation->separationHistory(rotation_set,titlesep);
+      for(int i=0;i<history.size();i++) {
+	used_titles.push_back(history.at(i).title);
       }
-      delete q;
+      schedCL->removeWithTitles(used_titles);
       if(schedCL->getNumberOfItems()==0) {
 	*report+=rda->timeString(state->start_time)+" "+
 	  QObject::tr("Rule broken: Title separation");
@@ -1189,19 +1212,13 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     //
     if(artistsep>=0) {
       schedCL->save();		  
-      sql=QString("select `ARTIST` from `STACK_LINES` where ")+
-	"`SERVICE_NAME`='"+RDEscapeString(svcname)+"' && "+
-	QString::asprintf("`SCHED_STACK_ID` >= %d",stackid-artistsep);
-      q=new RDSqlQuery(sql);
-      while (q->next()) {
-	for(counter=0;counter<schedCL->getNumberOfItems();counter++) { 
-	  if(q->value(0).toString()==schedCL->getItemArtist(counter)) {
-	    schedCL->removeItem(counter);
-	    counter--;
-	  }
-	}
-      }          
-      delete q;
+      QStringList used_artists;
+      const QList<RDSchedGeneration::History> history=
+        generation->separationHistory(rotation_set,artistsep);
+      for(int i=0;i<history.size();i++) {
+	used_artists.push_back(history.at(i).artist);
+      }
+      schedCL->removeWithArtists(used_artists);
       if(schedCL->getNumberOfItems()==0) {
 	*report+=rda->timeString(state->start_time)+" "+
 	  QObject::tr("Rule broken: Artist separation");
@@ -1213,135 +1230,72 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
       }
     }
       
-    // Clock Scheduler Rules
-    sql=QString("select ")+
-      "`CODE`,"+         // 00
-      "`MAX_ROW`,"+      // 01
-      "`MIN_WAIT`,"+     // 02
-      "`NOT_AFTER`,"+    // 03
-      "`OR_AFTER`,"+     // 04
-      "`OR_AFTER_II` "+  // 05
-      "from `RULE_LINES` where "+
-      "`CLOCK_NAME`='"+RDEscapeString(clockname)+"'";
-    q=new RDSqlQuery(sql);
-    while (q->next()) {
+    if(!generation->isReady(&generation_error)) {
+      *report+=rda->timeString(state->start_time)+" "+QObject::tr("Scheduler context load failed: ")+generation_error+"\n";
+      delete schedCL;
+      delete local_generation;
+      delete local_lock;
+      return false;
+    }
+    const QList<RDSchedGeneration::History> &history=generation->history();
+    for(int rule_index=0;rule_index<rules.size();rule_index++) {
+      const RDSchedGeneration::Rule &rule=rules.at(rule_index);
+      QString stored_code=rule.code;
       // max in a row, min wait
       schedCL->save();	
-      int range=q->value(1).toInt()+q->value(2).toInt(); 
-      int allowed=q->value(1).toInt();
-      QString wstr=q->value(0).toString();
-      wstr+="          ";
-      wstr=wstr.left(11);
-      sql=QString("select `STACK_LINES`.`CART` ")+
-	"from `STACK_LINES` left join `STACK_SCHED_CODES` "+
-	"on `STACK_LINES`.`ID`=`STACK_SCHED_CODES`.`STACK_LINES_ID` where "+
-	"`STACK_LINES`.`SERVICE_NAME`='"+RDEscapeString(svcname)+"' && "+
-	QString::asprintf("`STACK_LINES`.`SCHED_STACK_ID` > %d && ",
-			  stackid-range)+
-	"`STACK_SCHED_CODES`.`SCHED_CODE`='"+RDEscapeString(wstr)+"'";
-      q1=new RDSqlQuery(sql);
-      if(q1->size()>=allowed || allowed==0) {
-	for(counter=0;counter<schedCL->getNumberOfItems();counter++) {
-	  if(schedCL->removeIfCode(counter,q->value(0).toString())) {
-	    counter--;
-	  }
-	}
+      int range=rule.max_row+rule.min_wait;
+      int matched=0;
+      for(int i=0;i<history.size();i++) {
+	if(history.at(i).stack_id>stackid-range && history.at(i).codes.contains(stored_code)) matched++;
       }
-      delete q1;
+      if(matched>=rule.max_row || rule.max_row==0) schedCL->removeWithCode(rule.code);
       if(schedCL->getNumberOfItems()==0) {
 	*report+=rda->timeString(state->start_time)+" "+
-	  QObject::tr("Rule broken: Max. in a Row/Min. Wait for ")+
-	  q->value(0).toString()+"\n";
+	  QObject::tr("Rule broken: Max. in a Row/Min. Wait for ")+rule.code+"\n";
 	schedCL->restore();
       }
 
       // do not play after
-      if(q->value(3).toString()!="") {
+
+      if(!rule.not_after.isEmpty()) {
 	schedCL->save();	
-	QString wstr=q->value(3).toString();
-	wstr+="          ";
-	wstr=wstr.left(11);
-	sql=QString("select `STACK_LINES`.`CART` ")+
-	  "from `STACK_LINES` left join `STACK_SCHED_CODES` "+
-	  "on `STACK_LINES`.`ID`=`STACK_SCHED_CODES`.`STACK_LINES_ID` where "+
-	  "`STACK_LINES`.`SERVICE_NAME`='"+RDEscapeString(svcname)+"' && "+
-	  QString::asprintf("`STACK_LINES`.`SCHED_STACK_ID`=%d && ",stackid-1)+
-	  "`STACK_SCHED_CODES`.`SCHED_CODE`='"+RDEscapeString(wstr)+"'";
-	q1=new RDSqlQuery(sql);
-	if(q1->size()>0) {
-	  for(counter=0;counter<schedCL->getNumberOfItems();counter++) {
-	    if(schedCL->removeIfCode(counter,q->value(0).toString())) {
-	      counter--;
-	    }
-	  }
-	}
-	delete q1;
+	QString after_code=rule.not_after;
+	bool after_match=false;
+	for(int i=0;i<history.size();i++) if(history.at(i).stack_id==stackid-1 && history.at(i).codes.contains(after_code)) after_match=true;
+	if(after_match) schedCL->removeWithCode(rule.code);
 	if(schedCL->getNumberOfItems()==0) {
 	  *report+=rda->timeString(state->start_time)+" "+
-	    QObject::tr("Rule broken: Do not schedule ")+
-	    q->value(0).toString()+" "+QObject::tr("after")+" "+
-	    q->value(3).toString()+"\n";
+	    QObject::tr("Rule broken: Do not schedule ")+rule.code+" "+QObject::tr("after")+" "+rule.not_after+"\n";
 	  schedCL->restore();
 	}
       }
       // or after
-      if (q->value(4).toString()!="") {
+      if(!rule.or_after.isEmpty()) {
 	schedCL->save();
-	QString wstr=q->value(4).toString();
-	wstr+="          ";
-	wstr=wstr.left(11);
-	sql=QString("select `STACK_LINES`.`CART` ")+
-	  "from `STACK_LINES` left join `STACK_SCHED_CODES` "+
-	  "on `STACK_LINES`.`ID`=`STACK_SCHED_CODES`.`STACK_LINES_ID` where "+
-	  QString::asprintf("`STACK_LINES`.`SCHED_STACK_ID`=%d && ",stackid-1)+
-	  "`STACK_SCHED_CODES`.`SCHED_CODE`='"+RDEscapeString(wstr)+"'";
-	q1=new RDSqlQuery(sql);
-	if(q1->size()>0) {	
-	  for(counter=0;counter<schedCL->getNumberOfItems();counter++) {
-	    if(schedCL->removeIfCode(counter,q->value(0).toString())) {
-	      counter--;
-	    }
-	  }
-	}
-	delete q1;
+	QString after_code=rule.or_after;
+	bool after_match=false;
+	for(int i=0;i<history.size();i++) if(history.at(i).stack_id==stackid-1 && history.at(i).codes.contains(after_code)) after_match=true;
+	if(after_match) schedCL->removeWithCode(rule.code);
 	if(schedCL->getNumberOfItems()==0) {
 	  *report+=rda->timeString(state->start_time)+" "+
-	    QObject::tr("Rule broken: Do not schedule")+" "+
-	    q->value(0).toString()+" "+QObject::tr("after")+" "+
-	    q->value(4).toString()+"\n";
+	    QObject::tr("Rule broken: Do not schedule")+" "+rule.code+" "+QObject::tr("after")+" "+rule.or_after+"\n";
 	  schedCL->restore();
 	}
       }
       // or after II
-      if (q->value(5).toString()!="") {
+      if(!rule.or_after_ii.isEmpty()) {
 	schedCL->save();
-	QString wstr=q->value(5).toString();
-	wstr+="          ";
-	wstr=wstr.left(11);
-	sql=QString("select `STACK_LINES`.`CART` ")+
-	  "from `STACK_LINES` left join `STACK_SCHED_CODES` "+
-	  "on `STACK_LINES`.`ID`=`STACK_SCHED_CODES`.`STACK_LINES_ID` where "+
-	  QString::asprintf("`STACK_LINES`.`SCHED_STACK_ID`=%d && ",stackid-1)+
-	  "`STACK_SCHED_CODES`.`SCHED_CODE`='"+RDEscapeString(wstr)+"'";
-	q1=new RDSqlQuery(sql);
-	if(q1->size()>0) {
-	  for(counter=0;counter<schedCL->getNumberOfItems();counter++) {
-	    if(schedCL->removeIfCode(counter,q->value(0).toString())) {
-	      counter--;
-	    }
-	  }
-	}
-	delete q1;
+	QString after_code=rule.or_after_ii;
+	bool after_match=false;
+	for(int i=0;i<history.size();i++) if(history.at(i).stack_id==stackid-1 && history.at(i).codes.contains(after_code)) after_match=true;
+	if(after_match) schedCL->removeWithCode(rule.code);
 	if(schedCL->getNumberOfItems()==0) {
 	  *report+=rda->timeString(state->start_time)+" "+
-	    QObject::tr("Rule broken: Do not schedule")+" "+
-	    q->value(0).toString()+" "+QObject::tr("after")+" "+
-	    q->value(5).toString()+"\n";
+	    QObject::tr("Rule broken: Do not schedule")+" "+rule.code+" "+QObject::tr("after")+" "+rule.or_after_ii+"\n";
 	  schedCL->restore();
 	}
       }
     }
-    delete q;
 
     ////////////////////////////////
     //                            //
@@ -1350,10 +1304,38 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     ////////////////////////////////
       
     //
-    // Pick a random cart from those that are remaining.
+    // Draw without replacement from the persistent shuffled rotation.
     //
-    int schedpos=rand()%schedCL->getNumberOfItems();
-    sql=QString("insert into `LOG_LINES` set ")+
+    QList<unsigned> eligible=schedCL->cartNumbers();
+    QList<unsigned> normally_allowed;
+    for(int i=0;i<eligible.size();i++) {
+      if(rotation_set.contains(eligible.at(i))) normally_allowed << eligible.at(i);
+    }
+    if(normally_allowed.isEmpty()) {
+      // Rule relaxation can exceptionally admit a prohibited cart. It must not
+      // add permanently prohibited songs to the normal rotation's waiting bag.
+      pool_identity.append("relaxed permanent exclusions");
+      rotation_members=base_rotation_members;
+    }
+    else eligible=normally_allowed;
+    const QString pool_key=QString::fromUtf8(QJsonDocument(pool_identity).toJson(QJsonDocument::Compact));
+    bool rotation_reused=false;
+    unsigned selected_cart=generation->selectCart(pool_key,rotation_members,
+                              eligible,&rotation_reused,&generation_error);
+    if(selected_cart==0) {
+      *report+=rda->timeString(state->start_time)+" "+
+        QObject::tr("Scheduler shuffle selection failed: ")+generation_error+"\n";
+      delete schedCL;
+      delete local_generation;
+      delete local_lock;
+      return false;
+    }
+    if(rotation_reused) {
+      *report+=rda->timeString(state->start_time)+" "+
+        QObject::tr("Rotation reuse: all unused songs are blocked by scheduling rules")+"\n";
+    }
+    int schedpos=schedCL->itemIndex(selected_cart);
+    QString sql=QString("insert into `LOG_LINES` set ")+
       "`LOG_NAME`=\""+RDEscapeString(logname)+"\","+
       QString::asprintf("`LINE_ID`=%d,",state->count)+
       QString::asprintf("`COUNT`=%d,",state->count)+
@@ -1366,10 +1348,27 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
       QString::asprintf("`TRANS_TYPE`=%d,",state->trans_type)+
       "`EXT_START_TIME`="+RDCheckDateTime(state->start_time,"hh:mm:ss")+","+
       QString::asprintf("`EVENT_LENGTH`=%d",event_length);
-    q=new RDSqlQuery(sql);
-    delete q;
+    QString err_msg;
+    if(!generation->canWrite(&err_msg)) {
+      *report+=rda->timeString(state->start_time)+" "+
+        QObject::tr("Scheduler write aborted before LOG_LINES insert: ")+err_msg+"\n";
+      delete schedCL;
+      delete local_generation;
+      delete local_lock;
+      return false;
+    }
 
-    state->count++;
+    bool ok=false;
+    unsigned log_line_id=RDSchedGeneration::insertNoReconnect(sql,&ok,&err_msg);
+    if(!ok||log_line_id==0) {
+      *report+=rda->timeString(state->start_time)+" "+
+        QObject::tr("Scheduler LOG_LINES write failed; exact row ID is uncertain: ")+
+        err_msg+"\n";
+      delete schedCL;
+      delete local_generation;
+      delete local_lock;
+      return false;
+    }
 
     sql=QString("insert into `STACK_LINES` set ")+
       "`SERVICE_NAME`='"+RDEscapeString(svcname)+"',"+
@@ -1378,15 +1377,62 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
       QString::asprintf("`CART`=%u,",schedCL->getItemCartNumber(schedpos))+
       "`ARTIST`='"+RDEscapeString(schedCL->getItemArtist(schedpos))+"',"+
       "`TITLE`='"+RDEscapeString(schedCL->getItemTitle(schedpos))+"'";
-    unsigned line_id=RDSqlQuery::run(sql).toUInt();
+    unsigned stack_line_id=RDSchedGeneration::insertNoReconnect(sql,&ok,&err_msg);
+    if(!ok||stack_line_id==0) {
+      const unsigned known_stack_line_id=ok ? stack_line_id : 0;
+      QString cleanup_error;
+      bool cleaned=generation->cleanupPartialWrite(log_line_id,
+                                                    known_stack_line_id,
+                                                    &cleanup_error);
+      *report+=rda->timeString(state->start_time)+" "+
+        QObject::tr("Scheduler history write failed; LOG_LINES.ID=%1, "
+                    "STACK_LINES.ID is uncertain: ").arg(log_line_id)+
+        err_msg+"\n";
+      if(!cleaned) {
+        *report+=QObject::tr("Scheduler cleanup aborted; ")+cleanup_error+"\n";
+      }
+      delete schedCL;
+      delete local_generation;
+      delete local_lock;
+      return false;
+    }
+
     QStringList codes=schedCL->getItemSchedCodes(schedpos);
     for(int i=0;i<codes.size();i++) {
       sql=QString("insert into `STACK_SCHED_CODES` set ")+
-	QString::asprintf("`STACK_LINES_ID`=%u,",line_id)+
-	"`SCHED_CODE`='"+RDEscapeString(codes.at(i))+"'";
-      RDSqlQuery::apply(sql);
+        QString::asprintf("`STACK_LINES_ID`=%u,",stack_line_id)+
+        "`SCHED_CODE`='"+RDEscapeString(codes.at(i))+"'";
+      if(!RDSchedGeneration::applyNoReconnect(sql,&err_msg)) {
+        QString cleanup_error;
+        bool cleaned=generation->cleanupPartialWrite(log_line_id,stack_line_id,
+                                                      &cleanup_error);
+        *report+=rda->timeString(state->start_time)+" "+
+          QObject::tr("Scheduler code history write failed; LOG_LINES.ID=%1, "
+                      "STACK_LINES.ID=%2: ").arg(log_line_id).arg(stack_line_id)+
+          err_msg+"\n";
+        if(!cleaned) {
+          *report+=QObject::tr("Scheduler cleanup aborted; ")+cleanup_error+"\n";
+        }
+        delete schedCL;
+        delete local_generation;
+        delete local_lock;
+        return false;
+      }
     }
+    if(!generation->record(selected_cart,schedCL->getItemArtist(schedpos),
+                            schedCL->getItemTitle(schedpos),codes,&err_msg)) {
+      *report+=rda->timeString(state->start_time)+" "+
+        QObject::tr("Scheduler shuffle checkpoint failed after recording cart %1; generation stopped: ").arg(selected_cart)+err_msg+"\n";
+      delete schedCL;
+      delete local_generation;
+      delete local_lock;
+      return false;
+    }
+    state->count++;
     delete schedCL;
+    delete local_generation;
+    delete local_lock;
+    return true;
   }
   else {
     // We don't have any carts to work with
@@ -1399,6 +1445,9 @@ void RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     
     delete schedCL;
   }
+  delete local_generation;
+  delete local_lock;
+  return true;
 }
 
 

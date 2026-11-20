@@ -23,6 +23,7 @@
 #include <rddatedecode.h>
 #include <rddatedialog.h>
 #include <rdlog.h>
+#include <rdschedgeneration.h>
 #include <rdsvc.h>
 #include <rdtextfile.h>
 
@@ -297,13 +298,20 @@ void GenerateLog::createData()
       }
     }
   }
+  RDSchedulerServiceLock scheduler_lock(svc->name(),&err_msg);
+  if(!scheduler_lock.isLocked()||
+     (!svc->bypassMode()&&!RDSchedGeneration::prepareService(svc->name(),&scheduler_lock,&err_msg))) {
+    QMessageBox::warning(this,"RDLogManager - "+tr("Error"),
+			 tr("Unable to generate log")+": "+err_msg);
+    delete svc;
+    delete log;
+    return;
+  }
   SendNotification(RDNotification::DeleteAction,log->name());
-  log->removeTracks(rda->station(),rda->user(),rda->config());
 
   //
   // Scheduler
   //
-  srand(QTime::currentTime().msec());
   connect(svc,SIGNAL(generationProgress(int)),
 	  gen_progress_dialog,SLOT(setValue(int)));
   if(!svc->generateLog(gen_date_edit->date(),
@@ -312,7 +320,7 @@ void GenerateLog::createData()
 		       RDDateDecode(svc->nameTemplate(),gen_date_edit->date().
 				    addDays(1),rda->station(),rda->config(),
 				    svc->name()),
-		       &unused_report,rda->user(),&err_msg)) {
+		       &unused_report,rda->user(),&err_msg,&scheduler_lock)) {
     QMessageBox::warning(this,"RDLogManager - "+tr("Error"),
 			 tr("Unable to generate log")+": "+err_msg);
     gen_progress_dialog->setValue(gen_progress_dialog->maximum());

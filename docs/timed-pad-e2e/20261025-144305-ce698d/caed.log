@@ -1,0 +1,62 @@
+caed: cae starting
+HPI_DriverOpen error: No such file or directory
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+ALSA lib confmisc.c:165:(snd_config_get_card) Cannot get card index for 0
+ALSA lib control.c:1570:(snd_ctl_open_noupdate) Invalid CTL lw32_0
+caed: no ALSA configuration found, ALSA support disabled
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+caed: connected to JACK server
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+caed: cae started
+caed: added connection 18 [::ffff:127.0.0.1:40770]
+caed: removed never authenticated connection 18 [::ffff:127.0.0.1:40770]
+caed: added connection 18 [::ffff:127.0.0.1:40776]
+caed: PASSED authentication: connection 18 [::ffff:127.0.0.1:40776]
+caed: added connection 20 [::ffff:127.0.0.1:40786]
+caed: PASSED authentication: connection 20 [::ffff:127.0.0.1:40786]
+caed: LoadPlayback  Card: 0  Stream: 0  Name: /tmp/rivendell-timed-pad-e2e-20261025-144305-ce698d/audio/810001_001.wav  Serial: 1
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 0  Serial: 1
+caed: Play - Card: 0  Stream: 0  Serial: 1  Length: 5400000  Speed: 100000  Pitch: 0
+caed: StopPlayback - Card: 0  Stream: 0  Serial: 1
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 2561  Serial: 1
+caed: Play - Card: 0  Stream: 0  Serial: 1  Length: 5397439  Speed: 100000  Pitch: 0
+caed: StopPlayback - Card: 0  Stream: 0  Serial: 1
+caed: UnloadPlayback - Card: 0  Stream: 0  Serial: 1
+caed: LoadPlayback  Card: 0  Stream: 0  Name: /tmp/rivendell-timed-pad-e2e-20261025-144305-ce698d/audio/810001_001.wav  Serial: 2
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 2704000  Serial: 2
+caed: Play - Card: 0  Stream: 0  Serial: 2  Length: 2696000  Speed: 100000  Pitch: 0
+caed: StopPlayback - Card: 0  Stream: 0  Serial: 2
+caed: UnloadPlayback - Card: 0  Stream: 0  Serial: 2
+caed: LoadPlayback  Card: 0  Stream: 0  Name: /tmp/rivendell-timed-pad-e2e-20261025-144305-ce698d/audio/810001_001.wav  Serial: 3
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 5395000  Serial: 3
+caed: Play - Card: 0  Stream: 0  Serial: 3  Length: 5000  Speed: 100000  Pitch: 0
+caed: UnloadPlayback - Card: 0  Stream: 0  Serial: 3
+caed: LoadPlayback  Card: 0  Stream: 0  Name: /tmp/rivendell-timed-pad-e2e-20261025-144305-ce698d/audio/810002_001.wav  Serial: 4
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 0  Serial: 4
+caed: Play - Card: 0  Stream: 0  Serial: 4  Length: 5400000  Speed: 100000  Pitch: 0
+caed: StopPlayback - Card: 0  Stream: 0  Serial: 4
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 2554  Serial: 4
+caed: Play - Card: 0  Stream: 0  Serial: 4  Length: 5397446  Speed: 100000  Pitch: 0
+caed: StopPlayback - Card: 0  Stream: 0  Serial: 4
+caed: UnloadPlayback - Card: 0  Stream: 0  Serial: 4
+caed: LoadPlayback  Card: 0  Stream: 0  Name: /tmp/rivendell-timed-pad-e2e-20261025-144305-ce698d/audio/810002_001.wav  Serial: 5
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 2704000  Serial: 5
+caed: Play - Card: 0  Stream: 0  Serial: 5  Length: 2696000  Speed: 100000  Pitch: 0
+caed: StopPlayback - Card: 0  Stream: 0  Serial: 5
+caed: UnloadPlayback - Card: 0  Stream: 0  Serial: 5
+caed: LoadPlayback  Card: 0  Stream: 0  Name: /tmp/rivendell-timed-pad-e2e-20261025-144305-ce698d/audio/810002_001.wav  Serial: 6
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 5395000  Serial: 6
+caed: Play - Card: 0  Stream: 0  Serial: 6  Length: 5000  Speed: 100000  Pitch: 0
+caed: UnloadPlayback - Card: 0  Stream: 0  Serial: 6
+caed: removed connection 20 [::ffff:127.0.0.1:40786]
+caed: removed connection 18 [::ffff:127.0.0.1:40776]
+caed: cae exiting
+makeHandle(20,1) = 85899345921
+makeHandle(20,2) = 85899345922
+makeHandle(20,3) = 85899345923
+makeHandle(20,4) = 85899345924
+makeHandle(20,5) = 85899345925
+makeHandle(20,6) = 85899345926

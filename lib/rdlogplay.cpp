@@ -2,7 +2,7 @@
 //
 // Rivendell Log Playout Machine
 //
-//   (C) Copyright 2002-2024 Fred Gleason <fredg@paravelsystems.com>
+//   (C) Copyright 2002-2026 Fred Gleason <fredg@paravelsystems.com>
 //
 //   This program is free software; you can redistribute it and/or modify
 //   it under the terms of the GNU General Public License version 2 as
@@ -28,6 +28,7 @@
 #include "rdlogplay.h"
 #include "rdsvc.h"
 #include "rdweb.h"
+#include "rdtimedpadstore.h"
 
 //
 // Debug Settings
@@ -61,6 +62,7 @@ RDLogPlay::RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *paren
   play_timescaling_available=false;
   play_rescan_pos=0;
   play_refreshable=false;
+  play_load_generation=0;
   play_audition_preroll=rda->airplayConf()->auditionPreroll();
   play_line_counter=0;
   play_slot_quantity=1;
@@ -128,6 +130,12 @@ RDLogPlay::RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *paren
   //
   connect(play_cae,SIGNAL(timescalingSupported(int,bool)),
 	  this,SLOT(timescalingSupportedData(int,bool)));
+  connect(play_cae,SIGNAL(playLoaded(unsigned)),
+	  this,SLOT(playLoadedData(unsigned)));
+  connect(play_cae,SIGNAL(playLoadFailed(unsigned)),
+	  this,SLOT(playLoadFailedData(unsigned)));
+  connect(play_cae,SIGNAL(isConnected(bool)),
+	  this,SLOT(caeConnectionData(bool)));
 
   //
   // RIPC Signals
@@ -162,10 +170,12 @@ RDLogPlay::RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *paren
   // Transition Timers
   //
   play_trans_timer=new QTimer(this);
+  play_trans_timer->setTimerType(Qt::PreciseTimer);
   play_trans_timer->setSingleShot(true);
   connect(play_trans_timer,SIGNAL(timeout()),
 	  this,SLOT(transTimerData()));
   play_grace_timer=new QTimer(this);
+  play_grace_timer->setTimerType(Qt::PreciseTimer);
   play_grace_timer->setSingleShot(true);
   connect(play_grace_timer,SIGNAL(timeout()),
 	  this,SLOT(graceTimerData()));
@@ -237,6 +247,8 @@ void RDLogPlay::setOpMode(RDAirPlayConf::OpMode mode)
 void RDLogPlay::setLogName(QString name)
 {
   if(logName()!=name) {
+    CancelPendingPlayLoads();
+    ++play_load_generation;
     RDLogModel::setLogName(name);
     emit renamed();
     rda->airplayConf()->setCurrentLog(play_id,name);
@@ -368,7 +380,7 @@ bool RDLogPlay::play(int line,RDLogLine::StartSource src,
   bool ret = false;
   int segue_length=0;
   if(src==RDLogLine::StartManual) {
-    rda->airplayConf()->segueLength();
+    segue_length=rda->airplayConf()->segueLength();
   }
   ret = StartEvent(line,RDLogLine::Segue,segue_length,src,mport);
   SetTransTimer(current_time);
@@ -390,6 +402,18 @@ bool RDLogPlay::stop(bool all,int port,int fade)
   RDLogLine *logline;
   int lines[TRANSPORT_QUANTITY];
 
+  if(all||port<1) {
+    CancelPendingPlayLoads();
+  }
+  else {
+    QList<unsigned> serials=play_pending_loads.keys();
+    for(int i=0;i<serials.size();i++) {
+      PendingPlayLoad pending=play_pending_loads.value(serials.at(i));
+      if((pending.deck!=NULL)&&(pending.deck->channel()==port)) {
+	CancelPendingPlayLoads(pending.line);
+      }
+    }
+  }
   int n=runningEvents(lines);
   for(int i=0;i<n;i++) {
     if(all || port<1) { 
@@ -414,6 +438,14 @@ bool RDLogPlay::stop(bool all,int port,int fade)
 bool RDLogPlay::stop(int line,int fade)
 {
   RDLogLine *logline;
+
+  for(QMap<unsigned,PendingPlayLoad>::const_iterator it=
+	play_pending_loads.begin();it!=play_pending_loads.end();++it) {
+    if(it.value().line==line) {
+      CancelPendingPlayLoads(line);
+      return true;
+    }
+  }
 
   if((logline=logLine(line))==NULL) {
     return false;
@@ -509,6 +541,12 @@ void RDLogPlay::duckVolume(int level,int fade,int mport)
 
 void RDLogPlay::makeNext(int line,bool refresh_status)
 {
+  QList<unsigned> serials=play_pending_loads.keys();
+  for(int i=0;i<serials.size();i++) {
+    if(play_pending_loads.value(serials.at(i)).line!=line) {
+      CancelPendingPlayLoads(play_pending_loads.value(serials.at(i)).line);
+    }
+  }
   play_next_line=line;
   SendNowNext();
   SetTransTimer();
@@ -522,6 +560,9 @@ void RDLogPlay::load()
 {
   int lines[TRANSPORT_QUANTITY];
   int running=0;
+
+  CancelPendingPlayLoads();
+  ++play_load_generation;
 
   play_duck_volume_port1=0;
   play_duck_volume_port2=0;
@@ -807,6 +848,8 @@ void RDLogPlay::save(int line)
 
 void RDLogPlay::clear()
 {
+  CancelPendingPlayLoads();
+  ++play_load_generation;
   setLogName("");
   int start_line=0;
   play_duck_volume_port1=0;
@@ -948,6 +991,7 @@ void RDLogPlay::remove(int line,int num_lines,bool update,
   if((num_lines==0)||(line<0)||(line>=lineCount())) {
     return;
   }
+  CancelPendingPlayLoads();
   if((line+num_lines)<(lineCount()-1)) {
     if(logLine(line+num_lines)->hasCustomTransition()) {
       mod_line=line;
@@ -1431,12 +1475,22 @@ void RDLogPlay::setSlotQuantity(int slot_quan)
 }
 
 
+void RDLogPlay::changeCurrentDate(const QDate &date)
+{
+  rda->syslog(LOG_DEBUG,"changing current date to %s on log machine %d",
+	      date.toString("yyyy-dd-MM").toUtf8().constData(),play_id);
+  if(date!=play_current_date) {
+    RefreshEvents(0,lineCount());
+    play_current_date=date;
+  }
+}
+
+
 void RDLogPlay::transTimerData()
 {
   int lines[TRANSPORT_QUANTITY];
   RDLogLine *logline=NULL;
   int grace=0;
-  int trans_line=play_trans_line;
   int running_events=runningEvents(lines);
 
   if(play_grace_timer->isActive()) {
@@ -1466,21 +1520,23 @@ void RDLogPlay::transTimerData()
 	}
       }
     }
-    if(!GetNextPlayable(&play_trans_line,false)) {
+    if(!GetNextPlayable(&play_trans_line,false,true)) {
       SetTransTimer();
       return;
     }
     if((logline=logLine(play_trans_line))!=NULL) {
       grace=logline->graceTime();
     }
-    makeNext(play_trans_line);
+    const int resolved_line=play_trans_line;
+    const int transition_length=play_trans_length;
+    makeNext(resolved_line);
     if(logline->transType()!=RDLogLine::Stop || grace>=0) {
-      if(play_trans_length>0) {
-	StartEvent(trans_line,RDLogLine::Segue,play_trans_length,
+      if(transition_length>0) {
+	StartEvent(resolved_line,RDLogLine::Segue,transition_length,
 		   RDLogLine::StartTime);
       }
       else {
-	StartEvent(trans_line,RDLogLine::Play,0,RDLogLine::StartTime);
+	StartEvent(resolved_line,RDLogLine::Play,0,RDLogLine::StartTime);
       }
     }
   }
@@ -1492,23 +1548,24 @@ void RDLogPlay::graceTimerData()
 {
   int lines[TRANSPORT_QUANTITY];
   int line=play_grace_line;
+  const int transition_length=play_trans_length;
 
   if(play_op_mode==RDAirPlayConf::Auto) {
-    if(!GetNextPlayable(&line,false)) {
+    if(!GetNextPlayable(&line,false,true)) {
       SetTransTimer();
       return;
     }
     if((runningEvents(lines)==0)) {
-      makeNext(play_grace_line);
-      StartEvent(play_grace_line,RDLogLine::Play,0,RDLogLine::StartTime);
+      makeNext(line);
+      StartEvent(line,RDLogLine::Play,0,RDLogLine::StartTime);
     }
     else {
-      makeNext(play_grace_line);
-      if(play_trans_length==0) {
-	StartEvent(play_grace_line,RDLogLine::Play,0,RDLogLine::StartTime);
+      makeNext(line);
+      if(transition_length==0) {
+	StartEvent(line,RDLogLine::Play,0,RDLogLine::StartTime);
       }
       else {
-	StartEvent(play_grace_line,RDLogLine::Segue,play_trans_length,
+	StartEvent(line,RDLogLine::Segue,transition_length,
 		   RDLogLine::StartTime);
       }
     }
@@ -1557,25 +1614,32 @@ void RDLogPlay::segueStartData(int id)
   printf("segueStartData(%d)\n",id);
 #endif
   int line=GetLineById(id);
+  int next_line=play_next_line;
   RDLogLine *logline;
-  RDLogLine *next_logline=nextEvent();
-  if(next_logline==NULL) {
-    return;
-  }
+  RDLogLine *next_logline;
+  int segue_tail=0;
   if((logline=logLine(line))==NULL) {
     return;
   }
   if((play_op_mode==RDAirPlayConf::Auto)&&
-     ((next_logline->transType()==RDLogLine::Segue))&&
      (logline->status()==RDLogLine::Playing)&&
      (logline->id()!=-1)) {
-    if(!GetNextPlayable(&play_next_line,false)) {
+    if(!GetNextPlayable(&next_line,true)) {
       return;
     }
-    StartEvent(play_next_line,next_logline->transType(),
-	       logline->segueTail(next_logline->transType()),
-	       RDLogLine::StartSegue,-1,
-	       logline->segueTail(next_logline->transType()));
+    if((next_logline=logLine(next_line))==NULL) {
+      return;
+    }
+    if(next_line!=play_next_line) {
+      makeNext(next_line,false);
+    }
+    if(next_logline->transType()!=RDLogLine::Segue) {
+      SetTransTimer();
+      return;
+    }
+    segue_tail=logline->segueTail(next_logline->transType());
+    StartEvent(next_line,next_logline->transType(),segue_tail,
+	       RDLogLine::StartSegue,-1,segue_tail);
     SetTransTimer();
   }
 }
@@ -1634,6 +1698,9 @@ void RDLogPlay::positionData(int id,int pos)
   }
   logline->setPlayPosition(pos);
   emit position(line,pos);
+  if(play_timed_pad.contains(logline->id())) {
+    SendNowNext();
+  }
 }
 
 
@@ -1917,19 +1984,57 @@ QColor RDLogPlay::rowBackgroundColor(int row,RDLogLine *ll) const
 }
 
 
+void RDLogPlay::TransitionRunningEvents(RDLogLine::TransType trans_type,
+					int trans_length)
+{
+  int lines[TRANSPORT_QUANTITY];
+  int running;
+
+  if(play_op_mode==RDAirPlayConf::Manual) {
+    return;
+  }
+  running=runningEvents(lines);
+  for(int i=0;i<running;i++) {
+    RDLogLine *running_logline=logLine(lines[i]);
+    if((running_logline==NULL)||
+       (running_logline->status()==RDLogLine::Paused)||
+       ((running_logline->type()!=RDLogLine::Cart)&&
+        (running_logline->type()!=RDLogLine::Macro))) {
+      continue;
+    }
+    if((trans_type==RDLogLine::Play)&&
+       (running_logline->cartType()==RDCart::Audio)) {
+      if(running_logline->playDeck()!=NULL) {
+	((RDPlayDeck *)running_logline->playDeck())->stop();
+      }
+    }
+    if((trans_type==RDLogLine::Segue)&&
+       (running_logline->status()==RDLogLine::Playing)&&
+       (running_logline->cartType()==RDCart::Audio)) {
+      if(running_logline->playDeck()!=NULL) {
+	running_logline->setStatus(RDLogLine::Finishing);
+	((RDPlayDeck *)running_logline->playDeck())->stop(trans_length);
+      }
+    }
+    if(((trans_type==RDLogLine::Play)||
+	(trans_type==RDLogLine::Segue))&&
+       (running_logline->cartType()==RDCart::Macro)) {
+      play_macro_deck->stop();
+    }
+  }
+}
+
+
 bool RDLogPlay::StartEvent(int line,RDLogLine::TransType trans_type,
 			   int trans_length,RDLogLine::StartSource src,
 			   int mport,int duck_length)
 {
-  int running;
-  int lines[TRANSPORT_QUANTITY];
   RDLogLine *logline;
   RDLogLine *next_logline;
   RDPlayDeck *playdeck;
   int card;
   int port;
   int aport;
-  bool was_paused=false;
 
   if(!channelsValid()) {
     return false;
@@ -1940,66 +2045,11 @@ bool RDLogPlay::StartEvent(int line,RDLogLine::TransType trans_type,
   if(logline->id()<0) {
     return false;
   }
-
-  //
-  // Transition running events
-  //
-  running=runningEvents(lines);
-  if(play_op_mode!=RDAirPlayConf::Manual) {
-    switch(trans_type) {
-    case RDLogLine::Play:
-      for(int i=0;i<running;i++) {
-	if(logLine(lines[i])!=NULL) {
-	  if(((logLine(lines[i])->type()==RDLogLine::Cart)||
-	      (logLine(lines[i])->type()==RDLogLine::Macro))&&
-	     (logLine(lines[i])->status()!=RDLogLine::Paused)) {
-	    switch(logLine(lines[i])->cartType()) {
-	    case RDCart::Audio:
-	      ((RDPlayDeck *)logLine(lines[i])->playDeck())->stop();
-	      break;
-		  
-	    case RDCart::Macro:
-	      play_macro_deck->stop();
-	      break;
-
-	    case RDCart::All:
-	      break;
-	    }
-	  }
-	}
-      }
-      break;
-
-    case RDLogLine::Segue:
-      for(int i=0;i<running;i++) {
-	RDLogLine *prev_logline=logLine(lines[i]);
-	if(prev_logline!=NULL) {
-	  if(prev_logline->status()==RDLogLine::Playing) {
-	    if(((prev_logline->type()==RDLogLine::Cart)||
-		(prev_logline->type()==RDLogLine::Macro))&&
-	       (prev_logline->status()!=RDLogLine::Paused)) {
-	      switch(logLine(lines[i])->cartType()) {
-	      case RDCart::Audio:
-		prev_logline->setStatus(RDLogLine::Finishing);
-		((RDPlayDeck *)prev_logline->playDeck())->
-		  stop(trans_length);
-		break;
-
-	      case RDCart::Macro:
-		play_macro_deck->stop();
-		break;
-
-	      case RDCart::All:
-		break;
-	      }
-	    }
-	  }
-	}
-      }
-      break;
-
-    default:
-      break;
+  for(QMap<unsigned,PendingPlayLoad>::const_iterator it=
+	play_pending_loads.begin();it!=play_pending_loads.end();++it) {
+    if((it.value().generation==play_load_generation)&&
+       (it.value().line==line)&&(it.value().entry_id==logline->id())) {
+      return true;
     }
   }
 
@@ -2017,7 +2067,7 @@ bool RDLogPlay::StartEvent(int line,RDLogLine::TransType trans_type,
   //
   logline->setStartSource(src);
   switch(logline->type()) {
-  case RDLogLine::Cart:
+  case RDLogLine::Cart: {
     if(!StartAudioEvent(line)) {
       UpdateRestartData();
       return false;
@@ -2039,69 +2089,76 @@ bool RDLogPlay::StartEvent(int line,RDLogLine::TransType trans_type,
     }
 		
     if(!playdeck->setCart(logline,logline->status()!=RDLogLine::Paused)) {
-      // No audio to play, so fake it
+      // A stale cut must not manufacture Playing/Finished transitions.  It
+      // can be skipped, but the running deck remains untouched until a
+      // subsequent playable event has completed its CAE load.
       logline->setZombified(true);
-      playStateChangedData(playdeck->id(),RDPlayDeck::Playing);
-      logline->setStatus(RDLogLine::Playing);
-      playStateChangedData(playdeck->id(),RDPlayDeck::Finished);
       logline->setStatus(RDLogLine::Finished);
+      playdeck->setChannel(-1);  // Nothing started, so no stop RML is due.
+      FreePlayDeck(playdeck);
+      logline->setPlayDeck(NULL);
       rda->syslog(LOG_WARNING,
 		  "log engine: RDLogPlay::StartEvent(): no audio,CUT=%s",
 		  (const char *)logline->cutName().toUtf8());
-      UpdateRestartData();
+      emit modified(line);
+      int next_line=line+1;
+      if(GetNextPlayable(&next_line,true)&&
+	 (play_op_mode==RDAirPlayConf::Auto)&&
+	 (logLine(next_line)!=NULL)) {
+	makeNext(next_line);
+	if((src==RDLogLine::StartSegue)&&
+	   (logLine(next_line)->transType()==RDLogLine::Segue)) {
+	  int lines[TRANSPORT_QUANTITY];
+	  int running=runningEvents(lines);
+	  for(int i=0;i<running;i++) {
+	    RDLogLine *running_logline=logLine(lines[i]);
+	    if((running_logline!=NULL)&&(running_logline->status()==RDLogLine::Playing)) {
+	      int tail=running_logline->segueTail(RDLogLine::Segue);
+	      StartEvent(next_line,RDLogLine::Segue,tail,RDLogLine::StartSegue,
+			 -1,tail);
+	      break;
+	    }
+	  }
+	}
+	else if((runningEvents(NULL)==0)&&
+		(logLine(next_line)->transType()!=RDLogLine::Stop)) {
+	  StartEvent(next_line,logLine(next_line)->transType(),0,
+		     RDLogLine::StartPlay);
+	}
+      }
       return false;
     }
-    emit modified(line);
-    logline->setCutNumber(playdeck->cut()->cutNumber());
-    logline->setEvergreen(playdeck->cut()->evergreen());
     if(play_timescaling_available&&logline->enforceLength()) {
       logline->setTimescalingActive(true);
     }
-    play_cae->setOutputVolume(playdeck->serial(),playdeck->cut()->playGain());
-    if((int)logline->playPosition()>logline->effectiveLength()) {
-      rda->syslog(LOG_DEBUG,"log engine: *** position out of bounds: Line: %d  Cart: %d  Pos: %d ***",line,logline->cartNumber(),logline->playPosition());
-      logline->setPlayPosition(0);
+    PendingPlayLoad pending;
+    pending.line=line;
+    pending.entry_id=logline->id();
+    pending.generation=play_load_generation;
+    pending.trans_type=trans_type;
+    pending.trans_length=trans_length;
+    pending.source=src;
+    pending.duck_length=duck_length;
+    pending.deck=playdeck;
+    unsigned serial=playdeck->serial();
+    if(logline->status()==RDLogLine::Paused) {
+      play_pending_loads[serial]=pending;
+      return StartLoadedAudioEvent(serial);
     }
-    playdeck->play(logline->playPosition(),-1,-1,duck_length);
-    if(logline->status()==RDLogLine::RDLogLine::Paused) {
-      logline->
-	setStartTime(RDLogLine::Actual,playdeck->startTime());
-      was_paused=true;
-    }
-    else {
-      logline->
-	setStartTime(RDLogLine::Initial,playdeck->startTime());
-    }
-    logline->setStatus(RDLogLine::Playing);
-    if(!play_start_rml[aport].isEmpty()) {
-      play_event_player->
-	exec(logline->resolveWildcards(play_start_rml[aport]));
-    }
-    emit channelStarted(play_id,playdeck->channel(),
-			playdeck->card(),playdeck->port());
-    rda->syslog(LOG_INFO,"log engine: started audio cart: Line: %d  Cart: %u  Cut: %u Pos: %d  Serial: %u  Card: %d  Port: %d",
-		line,logline->cartNumber(),
-		playdeck->cut()->cutNumber(),
-		logline->playPosition(),
-		playdeck->serial(),
-		playdeck->card(),
-		playdeck->port());
-
-    //
-    // Assign Next Event
-    //
-    if((play_next_line>=0)&&(!was_paused)) {
-      play_next_line=line+1;
-      if((next_logline=logLine(play_next_line))!=NULL) {
-	if(next_logline->id()==-2) {
-	  play_start_next=false;
-	}
-      }
-      emit nextEventChanged(play_next_line);
-    }
-    break;
+    play_pending_loads[serial]=pending;
+    QTimer *timer=new QTimer(this);
+    timer->setSingleShot(true);
+    connect(timer,&QTimer::timeout,this,[this,serial]() {
+      playLoadTimeoutData((int)serial);
+    });
+    play_pending_load_timers[serial]=timer;
+    timer->start(5000);
+    emit modified(line);
+    return true;
+  }
 
   case RDLogLine::Macro:
+    TransitionRunningEvents(trans_type,trans_length);
     //
     // Assign Next Event
     //
@@ -2179,6 +2236,7 @@ bool RDLogPlay::StartEvent(int line,RDLogLine::TransType trans_type,
 
   case RDLogLine::Chain:
     play_grace_timer->stop();
+    TransitionRunningEvents(trans_type,trans_length);
 
     //
     // Assign Next Event
@@ -2250,6 +2308,7 @@ bool RDLogPlay::StartAudioEvent(int line)
     }
     playdeck=(RDPlayDeck *)logline->playDeck();
     playdeck->setId(line);
+    playdeck->setStopAtSegueEnd(false);
   }
   else {
     playdeck=(RDPlayDeck *)logline->playDeck();
@@ -2272,6 +2331,201 @@ bool RDLogPlay::StartAudioEvent(int line)
 	  this,SLOT(talkEndData(int)));
 
   return true;
+}
+
+
+bool RDLogPlay::StartLoadedAudioEvent(unsigned serial)
+{
+  if(!play_pending_loads.contains(serial)) {
+    return false;
+  }
+  PendingPlayLoad pending=play_pending_loads.take(serial);
+  QTimer *timer=play_pending_load_timers.take(serial);
+  if(timer!=NULL) {
+    timer->stop();
+    timer->deleteLater();
+  }
+  if(pending.generation!=play_load_generation) {
+    if((pending.deck!=NULL)&&(pending.deck->serial()==serial)) {
+      pending.deck->cancelLoad();
+      pending.deck->setChannel(-1);
+      FreePlayDeck(pending.deck);
+    }
+    return false;
+  }
+  RDLogLine *logline=logLine(pending.line);
+  if((logline==NULL)||(logline->id()!=pending.entry_id)) {
+    if((pending.deck!=NULL)&&(pending.deck->serial()==serial)) {
+      pending.deck->cancelLoad();
+      pending.deck->setChannel(-1);
+      FreePlayDeck(pending.deck);
+    }
+    return false;
+  }
+  RDPlayDeck *playdeck=(RDPlayDeck *)logline->playDeck();
+  if((playdeck==NULL)||(playdeck->serial()!=serial)) {
+    if((pending.deck!=NULL)&&(pending.deck->serial()==serial)) {
+      pending.deck->cancelLoad();
+      pending.deck->setChannel(-1);
+      FreePlayDeck(pending.deck);
+    }
+    return false;
+  }
+
+  bool was_paused=(logline->status()==RDLogLine::Paused);
+  int transition_length=pending.trans_length;
+  if(pending.trans_type==RDLogLine::Segue) {
+    int lines[TRANSPORT_QUANTITY];
+    int running=runningEvents(lines);
+    for(int i=0;i<running;i++) {
+      RDLogLine *running_logline=logLine(lines[i]);
+      if((running_logline!=NULL)&&(running_logline->playDeck()!=NULL)&&
+	 (running_logline->status()==RDLogLine::Playing)) {
+	int remaining=running_logline->effectiveLength()-
+	  ((RDPlayDeck *)running_logline->playDeck())->currentPosition();
+	if(remaining>=0) {
+	  transition_length=qMin(transition_length,remaining);
+	}
+	break;
+      }
+    }
+  }
+  TransitionRunningEvents(pending.trans_type,transition_length);
+  emit modified(pending.line);
+  logline->setCutNumber(playdeck->cut()->cutNumber());
+  logline->setEvergreen(playdeck->cut()->evergreen());
+  if(!was_paused) {
+    play_timed_pad.remove(logline->id());
+    QString text,error;
+    bool enabled=false;
+    RDTimedPad pad;
+    if(!RDTimedPadStore::load(playdeck->cut()->cutName(),&text,&enabled,&error) ||
+       (enabled && !pad.parse(text,&error,playdeck->cut()->length()))) {
+      rda->syslog(LOG_WARNING,"Timed PAD unavailable for cut %s: %s",
+                  playdeck->cut()->cutName().toUtf8().constData(),
+                  error.toUtf8().constData());
+    }
+    else if(enabled && !pad.entries.isEmpty()) {
+      play_timed_pad.insert(logline->id(),pad);
+    }
+  }
+  play_cae->setOutputVolume(serial,playdeck->cut()->playGain());
+  if((int)logline->playPosition()>logline->effectiveLength()) {
+    rda->syslog(LOG_DEBUG,
+		"log engine: position out of bounds: Line: %d  Cart: %d  Pos: %d",
+		pending.line,logline->cartNumber(),logline->playPosition());
+    logline->setPlayPosition(0);
+  }
+  playdeck->play(logline->playPosition(),-1,-1,pending.duck_length);
+  if(was_paused) {
+    logline->setStartTime(RDLogLine::Actual,playdeck->startTime());
+  }
+  else {
+    logline->setStartTime(RDLogLine::Initial,playdeck->startTime());
+  }
+  logline->setStatus(RDLogLine::Playing);
+  if(play_timed_pad.contains(logline->id())) {
+    play_timed_pad_start.insert(logline->id(),
+      QDateTime(QDate::currentDate(),playdeck->startTime()));
+  }
+  if(!play_start_rml[playdeck->channel()].isEmpty()) {
+    play_event_player->exec(logline->resolveWildcards(
+					 play_start_rml[playdeck->channel()]));
+  }
+  emit channelStarted(play_id,playdeck->channel(),playdeck->card(),
+		      playdeck->port());
+  rda->syslog(LOG_INFO,
+	      "log engine: started audio cart: Line: %d  Cart: %u  Cut: %u Pos: %d  Serial: %u  Card: %d  Port: %d",
+	      pending.line,logline->cartNumber(),playdeck->cut()->cutNumber(),
+	      logline->playPosition(),serial,playdeck->card(),playdeck->port());
+
+  if((play_next_line>=0)&&(!was_paused)) {
+    play_next_line=pending.line+1;
+    RDLogLine *next_logline=logLine(play_next_line);
+    if((next_logline!=NULL)&&(next_logline->id()==-2)) {
+      play_start_next=false;
+    }
+    emit nextEventChanged(play_next_line);
+  }
+  UpdateRestartData();
+  return true;
+}
+
+
+void RDLogPlay::CancelPendingPlayLoads(int line)
+{
+  QList<unsigned> serials=play_pending_loads.keys();
+  for(int i=0;i<serials.size();i++) {
+    unsigned serial=serials.at(i);
+    PendingPlayLoad pending=play_pending_loads.value(serial);
+    if((line>=0)&&(pending.line!=line)) {
+      continue;
+    }
+    play_pending_loads.remove(serial);
+    QTimer *timer=play_pending_load_timers.take(serial);
+    if(timer!=NULL) {
+      timer->stop();
+      timer->deleteLater();
+    }
+    RDLogLine *logline=logLine(pending.line);
+    if((pending.deck!=NULL)&&(pending.deck->serial()==serial)) {
+      pending.deck->cancelLoad();
+      // A pending load never emitted channelStarted. In particular, do not
+      // run a channel's stop macro while abandoning an unstarted destination.
+      pending.deck->setChannel(-1);
+      FreePlayDeck(pending.deck);
+    }
+    if((logline!=NULL)&&(logline->id()==pending.entry_id)&&
+       (logline->playDeck()==pending.deck)) {
+      logline->setPlayDeck(NULL);
+      emit modified(pending.line);
+    }
+  }
+}
+
+
+void RDLogPlay::FailPendingPlayLoad(unsigned serial,const QString &reason)
+{
+  if(!play_pending_loads.contains(serial)) {
+    return;
+  }
+  PendingPlayLoad pending=play_pending_loads.value(serial);
+  CancelPendingPlayLoads(pending.line);
+  if((pending.generation==play_load_generation)&&
+     (logLine(pending.line)!=NULL)&&
+     (logLine(pending.line)->id()==pending.entry_id)) {
+    rda->syslog(LOG_WARNING,
+		"log engine: CAE load failed: Line: %d  Cart: %u  Serial: %u (%s)",
+		pending.line,logLine(pending.line)->cartNumber(),serial,
+		(const char *)reason.toUtf8());
+    UpdateRestartData();
+  }
+}
+
+
+void RDLogPlay::playLoadedData(unsigned serial)
+{
+  StartLoadedAudioEvent(serial);
+}
+
+
+void RDLogPlay::playLoadFailedData(unsigned serial)
+{
+  FailPendingPlayLoad(serial,"rejected by CAE");
+}
+
+
+void RDLogPlay::caeConnectionData(bool state)
+{
+  if(!state) {
+    CancelPendingPlayLoads();
+  }
+}
+
+
+void RDLogPlay::playLoadTimeoutData(int serial)
+{
+  FailPendingPlayLoad((unsigned)serial,"timed out waiting for CAE");
 }
 
 
@@ -2307,6 +2561,8 @@ void RDLogPlay::CleanupEvent(int id)
     }
   }
   logline->setStatus(RDLogLine::Finished);
+  play_timed_pad.remove(logline->id());
+  play_timed_pad_start.remove(logline->id());
   FreePlayDeck(playdeck);
   logline->setPlayDeck(NULL);
   UpdatePostPoint();
@@ -2755,12 +3011,25 @@ bool RDLogPlay::GetNextPlayable(int *line,bool skip_meta,bool forced_start)
     if((logline=logLine(i))==NULL) {
       return false;
     }
-    if(skip_meta&&((logline->type()==RDLogLine::Marker)||
-		   (logline->type()==RDLogLine::OpenBracket)||
-		   (logline->type()==RDLogLine::CloseBracket)||
-		   (logline->type()==RDLogLine::Track)||
-		   (logline->type()==RDLogLine::MusicLink)||
-		   (logline->type()==RDLogLine::TrafficLink))) {
+    // A playable hard-timed entry still follows normal advancement after
+    // its timed callback has cued it with Make Next.
+    if((!forced_start||(i!=*line))&&
+       (logline->transType()==RDLogLine::Stop)) {
+      makeNext(i);
+      return false;
+    }
+    if((skip_meta||(play_op_mode==RDAirPlayConf::Auto))&&
+       ((logline->type()==RDLogLine::Marker)||
+	(logline->type()==RDLogLine::OpenBracket)||
+	(logline->type()==RDLogLine::CloseBracket)||
+	(logline->type()==RDLogLine::Track)||
+	(logline->type()==RDLogLine::MusicLink)||
+	(logline->type()==RDLogLine::TrafficLink))) {
+      if((logline->timeType()==RDLogLine::Hard)&&
+	 (!forced_start||(i!=*line))) {
+	makeNext(i);
+	return false;
+      }
       logline->setStatus(RDLogLine::Finished);
       skipped++;
       emit modified(i);
@@ -2774,9 +3043,31 @@ bool RDLogPlay::GetNextPlayable(int *line,bool skip_meta,bool forced_start)
 	  makeNext(i);
 	  return false;
         }
-        if((next_logline=logLine(i+1))!=NULL) {
+        next_type=RDLogLine::Stop;
+	for(int next_line=i+1;next_line<lineCount();next_line++) {
+	  if((next_logline=logLine(next_line))==NULL) {
+	    break;
+	  }
+	  if((next_logline->transType()==RDLogLine::Stop)||
+	     (next_logline->timeType()==RDLogLine::Hard)) {
+	    next_type=next_logline->transType();
+	    break;
+	  }
+	  if((next_logline->type()==RDLogLine::Marker)||
+	     (next_logline->type()==RDLogLine::OpenBracket)||
+	     (next_logline->type()==RDLogLine::CloseBracket)||
+	     (next_logline->type()==RDLogLine::Track)||
+	     (next_logline->type()==RDLogLine::MusicLink)||
+	     (next_logline->type()==RDLogLine::TrafficLink)) {
+	    continue;
+	  }
+	  if((next_logline->type()==RDLogLine::Cart)&&
+	     (next_logline->state()!=RDLogLine::Ok)) {
+	    continue;
+	  }
 	  next_type=next_logline->transType();
-        }
+	  break;
+	}
         if((logline->setEvent(play_id,next_type,logline->timescalingActive())==
 	    RDLogLine::Ok)&&((logline->status()==RDLogLine::Scheduled)||
 	  		     (logline->status()==RDLogLine::Paused))&&
@@ -2786,6 +3077,11 @@ bool RDLogPlay::GetNextPlayable(int *line,bool skip_meta,bool forced_start)
 	  return true;
         }
         else {
+	  if((logline->timeType()==RDLogLine::Hard)&&
+	     (!forced_start||(i!=*line))) {
+	    makeNext(i);
+	    return false;
+	  }
 	  logline->setStartTime(RDLogLine::Initial,QTime::currentTime());
 	  if((logline->transType()==RDLogLine::Stop)) {
             if((logline->cutNumber()>=0)&&(!logline->zombified())) {
@@ -3133,9 +3429,21 @@ void RDLogPlay::SendNowNext()
   if(logline[1]!=NULL) {
     nextcart=logline[1]->cartNumber();
   }
-  if((nowcart==play_prevnow_cartnum)&&(nextcart==play_prevnext_cartnum)) {
+  QString pad_key;
+  if(logline[0]!=NULL && logline[0]->playDeck()!=NULL &&
+     play_timed_pad.contains(logline[0]->id())) {
+    RDPlayDeck *deck=static_cast<RDPlayDeck *>(logline[0]->playDeck());
+    pad_key=QString("%1:%2:%3:%4").arg(logline[0]->id()).arg(deck->serial())
+      .arg(play_timed_pad.value(logline[0]->id()).indexAt(deck->padFilePosition()))
+      .arg(logline[0]->startTime(RDLogLine::Actual).toString("HH:mm:ss.zzz"));
+  }
+  if((nowcart==play_prevnow_cartnum)&&(nextcart==play_prevnext_cartnum)&&
+     pad_key==play_prev_pad_key) {
+    delete default_now_logline;
+    delete default_next_logline;
     return;
   }
+  play_prev_pad_key=pad_key;
   if(logline[0]==NULL) {
     play_prevnow_cartnum=0;
   }
@@ -3376,6 +3684,25 @@ QJsonValue RDLogPlay::GetPadJson(const QString &name,RDLogLine *ll,
   jo0.insert("externalEventId",ll->extEventId());
   jo0.insert("externalData",ll->extData());
   jo0.insert("externalAnncType",ll->extAnncType());
+
+  if(name=="now" && ll->playDeck()!=NULL && play_timed_pad.contains(ll->id())) {
+    const RDTimedPad pad=play_timed_pad.value(ll->id());
+    RDPlayDeck *deck=static_cast<RDPlayDeck *>(ll->playDeck());
+    const int file_pos=deck->padFilePosition();
+    const int index=pad.indexAt(file_pos);
+    if(index>=0) {
+      const int playback_start=deck->padFileStart()+deck->lastStartPosition();
+      const int segment_start=qMax(pad.entries[index].offset,playback_start);
+      const int delta=segment_start-playback_start;
+      const QDateTime event_start=play_timed_pad_start.value(ll->id(),start_datetime);
+      const QDateTime cue_datetime=event_start.addMSecs(deck->padSourceToWall(delta));
+      const QString cue_start=cue_datetime.toOffsetFromUtc(cue_datetime.offsetFromUtc())
+        .toString(Qt::ISODateWithMs);
+      jo0=pad.apply(jo0,file_pos,deck->padFileEnd(),cue_start);
+      jo0.insert("length",deck->padSourceToWall(qMax(0,
+        jo0.value("length").toInt()-(segment_start-pad.entries[index].offset))));
+    }
+  }
 
   return jo0;
 }

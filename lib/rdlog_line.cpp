@@ -1959,8 +1959,9 @@ RDLogLine::State RDLogLine::setEvent(int mach,RDLogLine::TransType next_type,
        log_end_point[0]=q->value(2).toInt();
        if(log_start_point[RDLogLine::LogPointer]>=0 ||
           log_end_point[RDLogLine::LogPointer]>=0) {
-         log_effective_length=log_end_point[RDLogLine::LogPointer]-
-           log_start_point[RDLogLine::LogPointer];
+         // Either log marker can inherit its value from the cut. Never
+         // subtract the -1 sentinel used for an inherited endpoint.
+         log_effective_length=endPoint()-startPoint();
        }
        else {
          log_effective_length=q->value(0).toUInt();
@@ -2198,8 +2199,7 @@ void RDLogLine::loadCart(int cartnum,int cutnum)
        log_end_point[0]=q->value(2).toInt();
        if(log_start_point[RDLogLine::LogPointer]>=0 ||
           log_end_point[RDLogLine::LogPointer]>=0) {
-         log_effective_length=log_end_point[RDLogLine::LogPointer]-
-           log_start_point[RDLogLine::LogPointer];
+         log_effective_length=endPoint()-startPoint();
        }
        else {
          log_effective_length=q->value(0).toUInt();

@@ -1,0 +1,12 @@
+{
+  "run_id": "20261025-144305-ce698d",
+  "work": "/tmp/rivendell-timed-pad-e2e-20261025-144305-ce698d",
+  "database": "rivendell_test_timed_pad_e2e_34d882eaad",
+  "parent_network_namespace": "net:[4026531833]",
+  "network_namespace": "net:[4026532243]",
+  "production_access": false,
+  "fixture_seconds": 5400,
+  "status": "FAIL",
+  "error": "({'cart': 810001, 'event': 'playing', 'expected': 'Opening - 330 Hz', 'monotonic': 8140.63946902, 'offset': 0, 'scenario': 'pause_resume', 'stage': 'original', 'time': '2026-10-25T14:44:19.685'}, 330, 0.0)",
+  "services_stopped": true
+}

@@ -1,0 +1,32 @@
+ISOLATION: loopback only; private MariaDB; synthetic carts
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=185313 incoming position=185514
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=177447 incoming position=177647
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=202155 incoming position=202355
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=177348 incoming position=177548
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=178541 incoming position=178741
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=202245 incoming position=202445
+FAIL: clear/cancel stops position reporting
+FAIL: clear/cancel stops position reporting
+play_deck_position_test: 26 checks, 14 failures
+RDLogPlay: unable to connect to rdpadd
+RDLogPlay: unable to connect to rdpadd
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+rdlogplay_load_gate_test: old deck timer sought the waiting song into its tail
+old clock=185313 incoming position=185513
+timed_pad_test: 55 checks passed
+{"tests": [["play_deck_position_test", 1], ["rdlogplay_load_gate_test", 1], ["rdcae_protocol_test", 0], ["voicetrack_transition_test", 0], ["timed_pad_test", 0]], "fixture": "/tmp/rivendell-position-20261112/position-fixture-f492790a", "live_system_access": false}

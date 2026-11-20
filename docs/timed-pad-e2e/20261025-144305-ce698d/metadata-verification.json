@@ -1,0 +1,68 @@
+[
+  {
+    "stage": "original",
+    "scenario": "pause_resume",
+    "title": "Opening - 330 Hz",
+    "cart": 810001,
+    "length_ms": 6000,
+    "start": "2026-10-25T14:44:19.622-04:00",
+    "request_to_PAD_ms": 88.9
+  },
+  {
+    "stage": "original",
+    "scenario": "midpoint",
+    "title": "Midpoint A - 660 Hz",
+    "cart": 810001,
+    "length_ms": 4000,
+    "start": "2026-10-25T14:44:34.829-04:00",
+    "request_to_PAD_ms": 88.2
+  },
+  {
+    "stage": "original",
+    "scenario": "near_end",
+    "title": "Closing A - 880 Hz",
+    "cart": 810001,
+    "length_ms": 3000,
+    "start": "2026-10-25T14:44:40.980-04:00",
+    "request_to_PAD_ms": 78.8
+  },
+  {
+    "stage": "original",
+    "scenario": "resume",
+    "paused_source_ms": 2561,
+    "remaining_song_ms": 3439
+  },
+  {
+    "stage": "roundtrip",
+    "scenario": "pause_resume",
+    "title": "Opening - 330 Hz",
+    "cart": 810002,
+    "length_ms": 6000,
+    "start": "2026-10-25T14:46:33.366-04:00",
+    "request_to_PAD_ms": 100.0
+  },
+  {
+    "stage": "roundtrip",
+    "scenario": "midpoint",
+    "title": "Midpoint A - 660 Hz",
+    "cart": 810002,
+    "length_ms": 4000,
+    "start": "2026-10-25T14:46:48.623-04:00",
+    "request_to_PAD_ms": 78.5
+  },
+  {
+    "stage": "roundtrip",
+    "scenario": "near_end",
+    "title": "Closing A - 880 Hz",
+    "cart": 810002,
+    "length_ms": 3000,
+    "start": "2026-10-25T14:46:54.772-04:00",
+    "request_to_PAD_ms": 88.6
+  },
+  {
+    "stage": "roundtrip",
+    "scenario": "resume",
+    "paused_source_ms": 2554,
+    "remaining_song_ms": 3446
+  }
+]

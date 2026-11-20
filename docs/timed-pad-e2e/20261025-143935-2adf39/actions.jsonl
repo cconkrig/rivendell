@@ -1,0 +1,4 @@
+{"event":"services_ready","monotonic":7888.621978757,"time":"2026-10-25T14:39:57.337"}
+{"cart":810001,"event":"import_complete","length":5400000,"monotonic":7937.885747363,"time":"2026-10-25T14:40:48.087"}
+{"cart":810001,"event":"play_request","expected":"Opening - 330 Hz","monotonic":7937.995813357,"offset":0,"scenario":"pause_resume","stage":"original","time":"2026-10-25T14:40:48.197"}
+{"event":"FAIL","message":"Actual PAD at playback start: Opening - 330 Hz (received )","monotonic":7948.009757432,"time":"2026-10-25T14:40:59.448"}

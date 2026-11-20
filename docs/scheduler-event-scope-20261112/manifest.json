@@ -1,0 +1,19 @@
+{
+  "local_only": true,
+  "live_access": false,
+  "live_changes": false,
+  "fixed_suite_exit_code": 0,
+  "original_implementation_control_exit_code": 1,
+  "build": "/tmp/rivendell-position-20261112",
+  "control": "Saved pre-fix RDEventLine, RDSchedGeneration and history-retention source compiled into the control executable; unchanged supporting functions come from the local shared library.",
+  "source_sha256": {
+    "lib/rdevent_line.cpp": "cf8190c519fab3946a8e62886c1a9d11cbe6585b7193d9022b148238f868b47f",
+    "lib/rdschedgeneration.cpp": "493b25f54b7149206ac5cd9e8c31a78a0f5c50d4db304609b6cbd86bd4d1a930",
+    "lib/rdschedgeneration.h": "cf7f29d01dea4d90def4fc72cd122be406db9a16af09254e5b18478d3d77527c",
+    "lib/rdschedhistoryretention.cpp": "e86b2bf8afb99b45df6f96b614e4c440b973658650dbfd220e2dd4a785a756a7",
+    "lib/rdschedhistoryretention.h": "213f763886cf1dffab8418700cc30aa0a604b76559b0fdbd9bbe7e9df098914f",
+    "tests/scheduler_generation_test.cpp": "e26e7a5103e906648ffb089f9b1fcce246b9904b0266e596485f8705bc3c3fad",
+    "tests/run_scheduler_scope_test.py": "0e7df96ea03cda64101fafd46f5d22866b122801e46f4e1c29a64f963b1521e5"
+  },
+  "playback_timer_source_unchanged": true
+}

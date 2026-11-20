@@ -1,0 +1,21 @@
+ripcd: GPIO table settings reloaded
+ripcd: started
+ripcd: added new connection 0
+ripcd: closed connection 0
+ripcd: cleaned up connection 0
+ripcd: added new connection 0
+ripcd: connected to JACK server
+ripcd: added new connection 1
+ripcd: sent notification: "NOTIFY CART MODIFY 810001" to 239.192.255.72:20539
+ripcd: closed connection 1
+ripcd: cleaned up connection 1
+ripcd: added new connection 1
+ripcd: closed connection 1
+ripcd: cleaned up connection 1
+ripcd: added new connection 1
+ripcd: sent notification: "NOTIFY CART MODIFY 810002" to 239.192.255.72:20539
+ripcd: closed connection 1
+ripcd: cleaned up connection 1
+ripcd: closed connection 0
+ripcd: cleaned up connection 0
+ripcd: exiting normally

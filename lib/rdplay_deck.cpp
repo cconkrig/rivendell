@@ -35,6 +35,7 @@ RDPlayDeck::RDPlayDeck(RDCae *cae,int id,QObject *parent)
   play_audio_length=0;
   play_channel=-1;
   play_hook_mode=false;
+  play_stop_at_segue_end=true;
 
   play_cut_gain=0;
   play_duck_level=0;
@@ -65,21 +66,26 @@ RDPlayDeck::RDPlayDeck(RDCae *cae,int id,QObject *parent)
   connect(mapper,SIGNAL(mapped(int)),this,SLOT(pointTimerData(int)));
   for(int i=0;i<3;i++) {
     play_point_timer[i]=new QTimer(this);
+    play_point_timer[i]->setTimerType(Qt::PreciseTimer);
     play_point_timer[i]->setSingleShot(true);
     connect(play_point_timer[i],SIGNAL(timeout()),mapper,SLOT(map()));
     mapper->setMapping(play_point_timer[i],i);
   }
 
   play_position_timer=new QTimer(this);
+  play_position_timer->setTimerType(Qt::PreciseTimer);
   connect(play_position_timer,SIGNAL(timeout()),
 	  this,SLOT(positionTimerData()));
   play_fade_timer=new QTimer(this);
+  play_fade_timer->setTimerType(Qt::PreciseTimer);
   play_fade_timer->setSingleShot(true);
   connect(play_fade_timer,SIGNAL(timeout()),this,SLOT(fadeTimerData()));
   play_stop_timer=new QTimer(this);
+  play_stop_timer->setTimerType(Qt::PreciseTimer);
   play_stop_timer->setSingleShot(true);
   connect(play_stop_timer,SIGNAL(timeout()),this,SLOT(stop()));
   play_duck_timer=new QTimer(this);
+  play_duck_timer->setTimerType(Qt::PreciseTimer);
   play_duck_timer->setSingleShot(true);
   connect(play_duck_timer,SIGNAL(timeout()),this,SLOT(duckTimerData()));
 }
@@ -303,6 +309,12 @@ void RDPlayDeck::setChannel(int chan)
 }
 
 
+void RDPlayDeck::setStopAtSegueEnd(bool state)
+{
+  play_stop_at_segue_end=state;
+}
+
+
 RDPlayDeck::State RDPlayDeck::state() const
 {
   return play_state;
@@ -335,6 +347,35 @@ int RDPlayDeck::currentPosition() const
 int RDPlayDeck::lastStartPosition() const
 {
   return play_last_start_position;
+}
+
+int RDPlayDeck::padFilePosition() const
+{
+  // currentPosition advances in wall time; timed PAD uses source-file time.
+  int elapsed=currentPosition()-int(play_start_position);
+  if(play_state==RDPlayDeck::Playing || play_state==RDPlayDeck::Stopping) {
+    elapsed=play_start_time.msecsTo(QTime::currentTime());
+    if(elapsed<0) {
+      elapsed+=86400000;
+    }
+  }
+  return play_audio_point[0]+play_start_position+
+    qRound(elapsed*double(play_timescale_speed)/RD_TIMESCALE_DIVISOR);
+}
+
+int RDPlayDeck::padFileEnd() const
+{
+  return play_audio_point[1];
+}
+
+int RDPlayDeck::padFileStart() const
+{
+  return play_audio_point[0];
+}
+
+int RDPlayDeck::padSourceToWall(int msecs) const
+{
+  return qRound(msecs*RD_TIMESCALE_DIVISOR/double(play_timescale_speed));
 }
 
 
@@ -375,6 +416,16 @@ void RDPlayDeck::reset()
 	break;
   }
   play_state=RDPlayDeck::Stopped;
+}
+
+
+void RDPlayDeck::cancelLoad()
+{
+  if((play_state==RDPlayDeck::Stopped)&&(play_serial!=0)) {
+    StopTimers();
+    play_cae->cancelPlayLoad(play_serial);
+    play_serial=0;
+  }
 }
 
 
@@ -661,7 +712,9 @@ void RDPlayDeck::pointTimerData(int point)
       case RDPlayDeck::Segue:
 	if(play_point_state[point]) {
 	  play_point_state[point]=false;
-	  rda->cae()->stopPlay(play_serial);
+	  if(play_stop_at_segue_end) {
+	    play_cae->stopPlay(play_serial);
+	  }
 	  emit segueEnd(play_id);
 	}
 	else {
@@ -897,6 +950,8 @@ void RDPlayDeck::StartTimers(int offset)
 
 void RDPlayDeck::StopTimers()
 {
+  // A recycled deck must not report its previous playback position.
+  play_position_timer->stop();
   for(int i=0;i<RDPlayDeck::SizeOf;i++) {
     if(play_point_timer[i]->isActive()) {
       play_point_timer[i]->stop();

@@ -185,6 +185,9 @@ dist_librd_la_SOURCES = dbversion.h\
                         rdloglistmodel.cpp rdloglistmodel.h\
                         rdlogmodel.cpp rdlogmodel.h\
                         rdlogplay.cpp rdlogplay.h\
+                        rdtimedpad.cpp rdtimedpad.h\
+                        rdtimedpadstore.cpp rdtimedpadstore.h\
+                        rdtimedpaddialog.cpp rdtimedpaddialog.h\
                         rdmacro.cpp rdmacro.h\
                         rdmacro_event.cpp rdmacro_event.h\
                         rdmacrocartmodel.cpp rdmacrocartmodel.h\
@@ -235,6 +238,10 @@ dist_librd_la_SOURCES = dbversion.h\
                         rdrssschemas.cpp rdrssschemas.h\
                         rdrsscategorybox.cpp rdrsscategorybox.h\
                         rdschedcartlist.cpp rdschedcartlist.h\
+                        rdschedgeneration.cpp rdschedgeneration.h\
+                        rdschedrotation.cpp rdschedrotation.h\
+                        rdschedrotationstore.cpp rdschedrotationstore.h\
+                        rdschedhistoryretention.cpp rdschedhistoryretention.h\
                         rdschedcode.cpp rdschedcode.h\
                         rdschedcodelistmodel.cpp rdschedcodelistmodel.h\
                         rdschedcodes_dialog.cpp rdschedcodes_dialog.h\
@@ -272,6 +279,7 @@ dist_librd_la_SOURCES = dbversion.h\
                         rdtrackermodel.cpp rdtrackermodel.h\
                         rdtrackertableview.cpp rdtrackertableview.h\
                         rdtrackerwidget.cpp rdtrackerwidget.h\
+                        rdvoicetracktransition.h\
                         rdtranslator.cpp rdtranslator.h\
                         rdtransportbutton.cpp rdtransportbutton.h\
                         rdtransfer.cpp rdtransfer.h\
@@ -381,6 +389,7 @@ nodist_librd_la_SOURCES = moc_rdadd_cart.cpp\
                           moc_rdloglistmodel.cpp\
                           moc_rdlogmodel.cpp\
                           moc_rdlogplay.cpp\
+                          moc_rdtimedpaddialog.cpp\
                           moc_rdmacro_event.cpp\
                           moc_rdmacrocartmodel.cpp\
                           moc_rdmainwindow.cpp\

@@ -1,0 +1,10 @@
+RDLogPlay: unable to connect to rdpadd
+RDLogPlay: unable to connect to rdpadd
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+AUDIO START: offset=0, full duration=241110 ms
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+AUDIO NATURAL END: elapsed=220713 ms; full song completed

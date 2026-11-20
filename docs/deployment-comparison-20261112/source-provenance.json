@@ -1,0 +1,13 @@
+{
+  "archive_sha256": "e725ba6f7e6a6259af777b0c40c60aed5c4a2dedd62e251ae2fc8ccd15f1fd3b",
+  "archive_same": 3023,
+  "archive_changes": [
+    "lib/rdlogplay.cpp",
+    "debian/control.src",
+    "debian/control",
+    "debian/changelog",
+    "debian/changelog.src",
+    "tests/rdlogplay_load_gate_test.cpp"
+  ],
+  "archive_missing": []
+}

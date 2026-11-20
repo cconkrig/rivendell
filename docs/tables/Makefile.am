@@ -21,6 +21,7 @@
 ## Use automake to process this into a Makefile.in
 
 EXTRA_DIST = audio_cards.txt\
+             rdx_9f3a2d71_sched_rotation.txt\
              audio_inputs.txt\
              audio_outputs.txt\
              audio_perms.txt\

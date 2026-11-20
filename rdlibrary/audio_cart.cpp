@@ -30,6 +30,8 @@
 #include "cdripper.h"
 #include "globals.h"
 #include "record_cut.h"
+#include <rdtimedpaddialog.h>
+#include <rdtimedpadstore.h>
 
 bool import_active=false;
 
@@ -135,6 +137,12 @@ AudioCart::AudioCart(AudioControls *controls,RDCart *cart,QString *path,
   rip_cut_button->setFont(buttonFont());
   rip_cut_button->setText(tr("Rip CD"));
   connect(rip_cut_button,SIGNAL(clicked()),this,SLOT(ripCutData()));
+
+  timed_pad_button=new QPushButton(tr("Timed\nPAD…"),this);
+  timed_pad_button->setGeometry(550,240,80,50);
+  timed_pad_button->setFont(buttonFont());
+  timed_pad_button->setEnabled(rdcart_modification_allowed);
+  connect(timed_pad_button,SIGNAL(clicked()),this,SLOT(timedPadData()));
 
   //
   // Set Control Perms
@@ -597,6 +605,31 @@ void AudioCart::UpdateButtons()
   edit_cut_button->setEnabled(row.isValid());
   import_cut_button->setEnabled(row.isValid()&&rdcart_modification_allowed);
   rip_cut_button->setEnabled(row.isValid()&&rdcart_modification_allowed);
+  timed_pad_button->setEnabled(row.isValid()&&rdcart_modification_allowed);
+}
+
+void AudioCart::timedPadData()
+{
+  const QModelIndex row=SingleSelectedLine();
+  if(!row.isValid() || !rdcart_modification_allowed) {
+    return;
+  }
+  const QString cutname=rdcart_cut_model->cutName(row);
+  QString text,error;
+  bool enabled=false;
+  if(!RDTimedPadStore::load(cutname,&text,&enabled,&error)) {
+    QMessageBox::warning(this,tr("Timed PAD"),error);
+    return;
+  }
+  RDCut cut(cutname);
+  RDTimedPadDialog dialog(cutname,text,enabled,cut.length(),this);
+  while(dialog.exec()==QDialog::Accepted) {
+    if(RDTimedPadStore::save(cutname,dialog.padText(),dialog.padEnabled(),&error)) {
+      emit cartDataChanged();
+      break;
+    }
+    QMessageBox::warning(this,tr("Timed PAD"),error);
+  }
 }
 
 

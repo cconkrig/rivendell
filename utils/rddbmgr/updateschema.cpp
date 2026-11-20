@@ -11912,6 +11912,15 @@ bool MainObject::UpdateSchema(int cur_schema,int set_schema,QString *err_msg)
 
 
 
+  if((cur_schema<378)&&(set_schema>cur_schema)) {
+    sql="alter table `CUTS` add column `TIMED_PAD` mediumtext null, "
+      "add column `TIMED_PAD_ENABLED` enum('N','Y') not null default 'N'";
+    if(!RDSqlQuery::apply(sql,err_msg)) {
+      return false;
+    }
+    WriteSchemaVersion(++cur_schema);
+  }
+
   // NEW SCHEMA UPDATES GO HERE...
 
   //

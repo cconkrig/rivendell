@@ -38,6 +38,9 @@
 class RDPlayDeck : public QObject
 {
  Q_OBJECT
+  friend class RDLogPlayLoadGateTest;
+  friend class RDPlayDeckPositionTest;
+  friend class RDTimedPadIntegrationTest;
 
  public:
   enum State {Stopped=0,Stopping=1,Playing=2,Paused=3,Finished=4};
@@ -58,12 +61,18 @@ class RDPlayDeck : public QObject
   void setPort(int port_num);
   int channel() const;
   void setChannel(int chan);
+  void setStopAtSegueEnd(bool state);
   RDPlayDeck::State state() const;
   QTime startTime() const;
   int currentPosition() const;
   int lastStartPosition() const;
+  int padFilePosition() const;
+  int padFileEnd() const;
+  int padFileStart() const;
+  int padSourceToWall(int msecs) const;
   void clear();
   void reset();
+  void cancelLoad();
   QString dumpCutPoints() const;
 
  public slots:
@@ -129,6 +138,7 @@ class RDPlayDeck : public QObject
   int play_channel;
   unsigned play_forced_length;
   bool play_hook_mode;
+  bool play_stop_at_segue_end;
   QTime play_start_time;
   RDPlayDeck::State play_state;
   bool stop_called;

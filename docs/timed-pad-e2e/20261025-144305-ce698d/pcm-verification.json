@@ -1,0 +1,18 @@
+{
+  "original-show.wav": {
+    "frames": 259200000,
+    "PCM_SHA256": "2a848e29b3658d89cebcbb24fe39e9a8b660ccee879bb8aec01fb4b14345ef20"
+  },
+  "audio/810001_001.wav": {
+    "frames": 259200000,
+    "PCM_SHA256": "2a848e29b3658d89cebcbb24fe39e9a8b660ccee879bb8aec01fb4b14345ef20"
+  },
+  "rendered-show.wav": {
+    "frames": 259200000,
+    "PCM_SHA256": "2a848e29b3658d89cebcbb24fe39e9a8b660ccee879bb8aec01fb4b14345ef20"
+  },
+  "audio/810002_001.wav": {
+    "frames": 259200000,
+    "PCM_SHA256": "2a848e29b3658d89cebcbb24fe39e9a8b660ccee879bb8aec01fb4b14345ef20"
+  }
+}

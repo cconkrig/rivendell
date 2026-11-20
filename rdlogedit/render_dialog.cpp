@@ -19,6 +19,7 @@
 //
 
 #include <QFileDialog>
+#include <QFileInfo>
 
 #include <qlineedit.h>
 #include <qmessagebox.h>
@@ -72,6 +73,7 @@ RenderDialog::RenderDialog(QWidget *parent)
   // Render To Type
   //
   render_to_box=new QComboBox(this);
+  render_to_box->setObjectName("renderDestination");
   render_to_box->insertItem(0,tr("Cart/Cut"));
   render_to_box->insertItem(1,tr("File"));
   connect(render_to_box,SIGNAL(activated(int)),this,SLOT(toChangedData(int)));
@@ -83,6 +85,7 @@ RenderDialog::RenderDialog(QWidget *parent)
   // Filename
   //
   render_filename_edit=new QLineEdit(this);
+  render_filename_edit->setObjectName("renderFilename");
   render_filename_edit->setReadOnly(true);
   connect(render_filename_edit,SIGNAL(textChanged(const QString &)),
 	  this,SLOT(filenameChangedData(const QString &)));
@@ -140,6 +143,12 @@ RenderDialog::RenderDialog(QWidget *parent)
   render_ignorestop_label->setFont(labelFont());
   render_ignorestop_label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
 
+  render_timed_pad_box=new QCheckBox(tr("Generate timed PAD"),this);
+  render_timed_pad_box->setChecked(true);
+  render_timed_pad_hint=new QLabel(this);
+  render_timed_pad_hint->setWordWrap(true);
+  render_timed_pad_hint->setText(tr("Save song times with the destination cut."));
+
   //
   // Render Button
   //
@@ -171,7 +180,7 @@ RenderDialog::~RenderDialog()
 
 QSize RenderDialog::sizeHint() const
 {
-  return QSize(500,230);
+  return QSize(540,310);
 }
 
 
@@ -191,6 +200,9 @@ int RenderDialog::exec(RDUser *user,RDLogModel *model,
 
 void RenderDialog::toChangedData(int item)
 {
+  render_timed_pad_hint->setText(item?
+    tr("Write a matching .txt file beside the audio file."):
+    tr("Save song times with the destination cut."));
   if(item) {
     render_filename_label->setText(tr("Filename")+":");
     render_filename_edit->setReadOnly(false);
@@ -276,6 +288,23 @@ void RenderDialog::renderData()
     start_time=render_starttime_edit->time();
   }
   RDRenderer *r=new RDRenderer(this);
+  r->setTimedPadEnabled(render_timed_pad_box->isChecked());
+  if(render_to_box->currentIndex() && render_timed_pad_box->isChecked()) {
+    const QString filename=render_filename_edit->text();
+    const QString padfile=RDRenderer::timedPadFilename(filename);
+    if(QFileInfo(filename).absoluteFilePath()==QFileInfo(padfile).absoluteFilePath()) {
+      QMessageBox::warning(this,tr("Render Log"),tr("Choose an audio filename with an audio extension."));
+      delete r;
+      return;
+    }
+    if(QFileInfo::exists(padfile) &&
+       QMessageBox::question(this,tr("Replace Timed PAD File"),
+         tr("Replace the existing timed PAD file?\n%1").arg(padfile),
+         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) {
+      delete r;
+      return;
+    }
+  }
   connect(r,SIGNAL(lineStarted(int,int)),this,SLOT(lineStartedData(int,int)));
   connect(render_progress_dialog,SIGNAL(canceled()),r,SLOT(abort()));
   if(render_to_box->currentIndex()) {
@@ -340,6 +369,9 @@ void RenderDialog::resizeEvent(QResizeEvent *e)
 
   render_ignorestop_label->setGeometry(10,139,135,20);
   render_ignorestop_box->setGeometry(150,139,160,20);
+
+  render_timed_pad_box->setGeometry(150,170,size().width()-165,24);
+  render_timed_pad_hint->setGeometry(150,198,size().width()-165,40);
 
   render_render_button->
     setGeometry(size().width()-180,size().height()-60,80,50);

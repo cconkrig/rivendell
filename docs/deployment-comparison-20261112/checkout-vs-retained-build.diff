@@ -1,0 +1,1466 @@
+--- deployed-5/.gitignore
++++ checkout/.gitignore
+@@ -216,3 +216,4 @@
+ xdg/rddbconfig-root-consolehelper
+ xdg/rivendell-opsguide-html.desktop
+ xdg/rivendell-opsguide-pdf.desktop
++AGENTS.md
+--- deployed-5/AUTHORS
++++ checkout/AUTHORS
+@@ -61,3 +61,6 @@
+ 
+ Scott Spillers <scotts@paravelsystems.com>
+    The original Icon set
++
++Chris Conkright <cconkrig@gmail.com>
++   Fixed play vs segue transition in rdairplay
+--- deployed-5/ChangeLog
++++ checkout/ChangeLog
+@@ -25056,6 +25056,9 @@
+ 	* Moved the 'RDAlsaCard' class from 'utils/rdalsaconfig/' to
+ 	'rdalsa/' to contain ALSA card quirk information.
+ 	* Refactored the ALSA driver in caed(8) to use 'RDAlsaCard'.
++2025-09-25 Chris Conkright <cconkrig@gmail.com>
++    * Fixed a bug in RDAirPlay where next log item with a Play transition
++	would start at the segue start marker of the previous log item.
+ 2025-10-13 Fred Gleason <fredg@paravelsystems.com>
+ 	* Fixed a regression that broke the 'make rpm' target.
+ 2025-10-13 Fred Gleason <fredg@paravelsystems.com>
+@@ -25207,3 +25210,8 @@
+ 	* Incremented the package version to v4.4.1int8.
+ 2026-08-26 Fred Gleason <fredg@paravelsystems.com>
+ 	* Incremented the package version to v4.5.0.
++
++2026-11-12
++	* Fixed stale position timer updates from recycled playback decks
++	  causing songs to start partway through their audio.
++	* Added isolated timer and delayed-load full-song regressions.
+--- deployed-5/docs/airplay-make-next-stall-20261001.md
++++ checkout/docs/airplay-make-next-stall-20261001.md
+@@ -37,8 +37,25 @@
+ `rdcae_protocol_test`, `rdlogplay_load_gate_test`, and `scheduler_rotation_test`.
+ The audio feature check confirms all previously required backends/codecs.
+ 
+-The correction is packaged as Debian revision `4.5.0-cybercomp-4`, keeping
+-the application version and existing package structure. Linux compilation and
++An isolated real CAE/JACK Make Next capture cued the incoming PLAY entry two
++seconds into a four-second outgoing cut. The outgoing audio lasted 3.99995
++seconds; incoming audio began 4.06349 seconds after outgoing audio began.
++The previous three-deck Auto/refresh/voicetrack capture also passed. These are
++synthetic local audio tests, not measurements from the station.
++
++Revision 4's playback correction passed the tests above, but its delivered
++companion packages retained exact dependencies on revision 3. APT rejected
++that bundle before installation. The original package verification failed to
++check these relationships.
++
++Revision `4.5.0-cybercomp-5` derives the four companion dependencies from
++`${binary:Version}` and retains the tested playback binaries. The permanent
++`tests/check_debian_package_set.py` rejects the revision 4 bundle and accepts
++revision 5. An actual APT upgrade from all seven revision 3 packages to revision
++5 passed in the isolated systemd test container. All seven packages were
++configured, `dpkg --audit` was empty, and the Rivendell service was active.
++
++The application version and existing package structure are retained. Linux compilation and
+ isolated tests do not establish station or physical-audio-hardware qualification.
+ Nothing is installed on the station by this work.
+ 
+--- deployed-5/docs/opsguide/pad.xml
++++ checkout/docs/opsguide/pad.xml
+@@ -188,5 +188,36 @@
+ 	</para>
+       </sect3>
+     </sect2>
++    <sect2 xml:id="sect.pad.timed_pad">
++      <title>Timed PAD for Long Audio Cuts</title>
++      <para>
++        In RDLibrary, select a cut in the cart editor and choose
++        <userinput>Timed PAD</userinput>. Enable timed PAD and paste one
++        entry per line using <code>HH:MM:SS=Artist;Title</code>, or load a
++        UTF-8 text file. Times are offsets from the original audio file start.
++        Each entry remains active until the next entry or playback ends.
++        Before the first entry, or when disabled, normal cart/cut data is used.
++      </para>
++      <programlisting>00:00:00=Bob Dylan;Like a Rolling Stone
++00:06:13=Fleetwood Mac;Dreams</programlisting>
++      <para>
++        Times must increase and precede the audio end. Optional milliseconds
++        use <code>HH:MM:SS.mmm</code>. Use <code>\;</code> within a field for
++        a semicolon and <code>\\</code> for a literal backslash. A title is
++        required; artist may be empty.
++      </para>
++      <para>
++        Timed PAD applies to RDAirPlay log playback. It changes outgoing
++        artist/title data without altering cart labels or music reports.
++        Next-event PAD still describes the next log event. Song-specific
++        metadata that is not supplied by the list is cleared.
++      </para>
++      <para>
++        RDLogEdit's Render dialog offers <userinput>Generate timed PAD</userinput>.
++        File output also writes a matching <code>.txt</code> file; cart/cut output
++        saves the list with the destination cut. Times follow the rendered
++        audio, including segues and source-cut timed PAD entries.
++      </para>
++    </sect2>
+ </sect1>
+ </chapter>
+--- deployed-5/docs/scheduler-randomized-rotation.md
++++ checkout/docs/scheduler-randomized-rotation.md
+@@ -16,6 +16,26 @@
+ from the pool do not split it when clocks change. Clock names and transient
+ artist/title/code restrictions do not create new rotations. Those restrictions
+ filter which waiting song can be used right now.
++
++Title and artist separation for events in the station's `MUSIC` group count
++scheduled songs in that group, across all music categories. Stabs, sweepers,
++voice elements, and other groups do not advance those windows. The existing
++numeric settings are retained: FGRA title separation of 411 now means the
++previous 411 scheduled songs, rather than 411 mixed scheduler entries. Other
++groups and code sequencing rules retain their existing stack-position behavior.
++
++Those song windows remain in effect when an exhausted bag refills. A song
++selected late in one rotation cannot be selected early in the next until its
++configured separation permits it. This provides song-count spacing, not an
++elapsed-hours minimum. Existing reported separation relaxation remains available
++when the rules leave no candidate; a refill itself never relaxes separation.
++Maintenance retains the complete required song history, including duplicate
++selections, so restarts and overnight cleanup preserve the same counts. Deploy
++the updated library and maintenance executable together. No additional schema
++or rotation-state format change is required.
++
++Intentional Copy Hours/manual log entries are unchanged and do not consume
++scheduler selections or count toward these song windows.
+ Selections are removed from every known overlapping pool for the same service.
+ Adding carts adds them to the unfinished bag; removing carts removes them.
+ Previously used carts do not re-enter just because generation restarts.
+@@ -97,6 +117,11 @@
+ membership changes, permanent bans, irrelevant clock bans, all-banned rule
+ relaxation, persisted-state validation, and failed writes/recovery.
+ 
++The music-separation regression reproduces the Baby, Baby boundary case with
++264 intervening songs and 162 imaging selections. Further cases cover title
++and artist windows after maintenance/restart, multiple rotations with imaging
++between songs, and preservation of intentional copied log rows.
++
+ Five matched station-clock benchmarks measured medians of 11.233 seconds and
+ 14,220 queries for the original, versus 2.121 seconds and 3,903 queries for this
+ implementation. A 30-night station-clock simulation generated 5,184 music
+--- deployed-5/docs/tables/cuts.txt
++++ checkout/docs/tables/cuts.txt
+@@ -7,6 +7,8 @@
+ FIELD NAME           TYPE              REMARKS
+ ---------------------------------------------------------------
+ CUT_NAME             varchar(12)       * Primary key, Base name of WAV file
++TIMED_PAD            mediumtext        UTF-8 HH:MM:SS[.mmm]=Artist;Title lines
++TIMED_PAD_ENABLED    enum('N','Y')      Default N; metadata follows file offsets
+ CART_NUMBER          int(10) unsigned  Parent Cart Entry, Indexed
+ EVERGREEN            enum('N','Y')
+ DESCRIPTION          varchar(64)       Indexed
+--- deployed-5/lib/Makefile.am
++++ checkout/lib/Makefile.am
+@@ -185,6 +185,9 @@
+                         rdloglistmodel.cpp rdloglistmodel.h\
+                         rdlogmodel.cpp rdlogmodel.h\
+                         rdlogplay.cpp rdlogplay.h\
++                        rdtimedpad.cpp rdtimedpad.h\
++                        rdtimedpadstore.cpp rdtimedpadstore.h\
++                        rdtimedpaddialog.cpp rdtimedpaddialog.h\
+                         rdmacro.cpp rdmacro.h\
+                         rdmacro_event.cpp rdmacro_event.h\
+                         rdmacrocartmodel.cpp rdmacrocartmodel.h\
+@@ -386,6 +389,7 @@
+                           moc_rdloglistmodel.cpp\
+                           moc_rdlogmodel.cpp\
+                           moc_rdlogplay.cpp\
++                          moc_rdtimedpaddialog.cpp\
+                           moc_rdmacro_event.cpp\
+                           moc_rdmacrocartmodel.cpp\
+                           moc_rdmainwindow.cpp\
+--- deployed-5/lib/dbversion.h
++++ checkout/lib/dbversion.h
+@@ -24,7 +24,7 @@
+ /*
+  * Current Database Version
+  */
+-#define RD_VERSION_DATABASE 377
++#define RD_VERSION_DATABASE 378
+ 
+ 
+ #endif  // DBVERSION_H
+--- deployed-5/lib/librd.pro
++++ checkout/lib/librd.pro
+@@ -144,6 +144,9 @@
+ SOURCES += rdloglistmodel.cpp
+ SOURCES += rdlogmodel.cpp
+ SOURCES += rdlogplay.cpp
++SOURCES += rdtimedpad.cpp
++SOURCES += rdtimedpadstore.cpp
++SOURCES += rdtimedpaddialog.cpp
+ SOURCES += rdmacro.cpp
+ SOURCES += rdmacro_event.cpp
+ SOURCES += rdmacrocartmodel.cpp
+@@ -339,6 +342,9 @@
+ HEADERS += rdloglistmodel.h
+ HEADERS += rdlogmodel.h
+ HEADERS += rdlogplay.h
++HEADERS += rdtimedpad.h
++HEADERS += rdtimedpadstore.h
++HEADERS += rdtimedpaddialog.h
+ HEADERS += rdmacro.h
+ HEADERS += rdmacro_event.h
+ HEADERS += rdmacrocartmodel.h
+--- deployed-5/lib/rdcut.cpp
++++ checkout/lib/rdcut.cpp
+@@ -922,7 +922,9 @@
+     "`WED`,"+                // 40
+     "`THU`,"+                // 41
+     "`FRI`,"+                // 42
+-    "`SAT` "+                // 43
++    "`SAT`,"+                // 43
++    "`TIMED_PAD`,"+          // 44
++    "`TIMED_PAD_ENABLED` "+  // 45
+     "from `CUTS` where "+
+     "`CUT_NAME`='"+RDEscapeString(cut_name)+"'";
+   q=new RDSqlQuery(sql);
+@@ -977,7 +979,9 @@
+       "`WED`='"+q->value(40).toString()+"',"+
+       "`THU`='"+q->value(41).toString()+"',"+
+       "`FRI`='"+q->value(42).toString()+"',"+
+-      "`SAT`='"+q->value(43).toString()+"' "+
++      "`SAT`='"+q->value(43).toString()+"',"+
++      "`TIMED_PAD`='"+RDEscapeString(q->value(44).toString())+"',"+
++      "`TIMED_PAD_ENABLED`='"+q->value(45).toString()+"' "+
+       "where `CUT_NAME`='"+RDEscapeString(cutname)+"'";
+   }
+   delete q;
+@@ -1326,6 +1330,7 @@
+ 
+   sql=QString("update `CUTS` set ")+
+     "`START_POINT`=0,"+
++    "`TIMED_PAD`=null,`TIMED_PAD_ENABLED`='N',"+
+     QString::asprintf("`END_POINT`=%d,",msecs)+
+     "`FADEUP_POINT`=-1,"+
+     "`FADEDOWN_POINT`=-1,"+
+--- deployed-5/lib/rdevent_line.cpp
++++ checkout/lib/rdevent_line.cpp
+@@ -1187,9 +1187,10 @@
+     if(titlesep>=0) {
+       schedCL->save();		  
+       QStringList used_titles;
+-      const QList<RDSchedGeneration::History> &history=generation->history();
++      const QList<RDSchedGeneration::History> history=
++        generation->separationHistory(schedGroup(),titlesep);
+       for(int i=0;i<history.size();i++) {
+-	if(history.at(i).stack_id>=stackid-titlesep) used_titles.push_back(history.at(i).title);
++	used_titles.push_back(history.at(i).title);
+       }
+       schedCL->removeWithTitles(used_titles);
+       if(schedCL->getNumberOfItems()==0) {
+@@ -1212,9 +1213,10 @@
+     if(artistsep>=0) {
+       schedCL->save();		  
+       QStringList used_artists;
+-      const QList<RDSchedGeneration::History> &history=generation->history();
++      const QList<RDSchedGeneration::History> history=
++        generation->separationHistory(schedGroup(),artistsep);
+       for(int i=0;i<history.size();i++) {
+-	if(history.at(i).stack_id>=stackid-artistsep) used_artists.push_back(history.at(i).artist);
++	used_artists.push_back(history.at(i).artist);
+       }
+       schedCL->removeWithArtists(used_artists);
+       if(schedCL->getNumberOfItems()==0) {
+--- deployed-5/lib/rdlogplay.cpp
++++ checkout/lib/rdlogplay.cpp
+@@ -28,6 +28,7 @@
+ #include "rdlogplay.h"
+ #include "rdsvc.h"
+ #include "rdweb.h"
++#include "rdtimedpadstore.h"
+ 
+ //
+ // Debug Settings
+@@ -1697,6 +1698,9 @@
+   }
+   logline->setPlayPosition(pos);
+   emit position(line,pos);
++  if(play_timed_pad.contains(logline->id())) {
++    SendNowNext();
++  }
+ }
+ 
+ 
+@@ -2390,6 +2394,21 @@
+   emit modified(pending.line);
+   logline->setCutNumber(playdeck->cut()->cutNumber());
+   logline->setEvergreen(playdeck->cut()->evergreen());
++  if(!was_paused) {
++    play_timed_pad.remove(logline->id());
++    QString text,error;
++    bool enabled=false;
++    RDTimedPad pad;
++    if(!RDTimedPadStore::load(playdeck->cut()->cutName(),&text,&enabled,&error) ||
++       (enabled && !pad.parse(text,&error,playdeck->cut()->length()))) {
++      rda->syslog(LOG_WARNING,"Timed PAD unavailable for cut %s: %s",
++                  playdeck->cut()->cutName().toUtf8().constData(),
++                  error.toUtf8().constData());
++    }
++    else if(enabled && !pad.entries.isEmpty()) {
++      play_timed_pad.insert(logline->id(),pad);
++    }
++  }
+   play_cae->setOutputVolume(serial,playdeck->cut()->playGain());
+   if((int)logline->playPosition()>logline->effectiveLength()) {
+     rda->syslog(LOG_DEBUG,
+@@ -2405,6 +2424,10 @@
+     logline->setStartTime(RDLogLine::Initial,playdeck->startTime());
+   }
+   logline->setStatus(RDLogLine::Playing);
++  if(play_timed_pad.contains(logline->id())) {
++    play_timed_pad_start.insert(logline->id(),
++      QDateTime(QDate::currentDate(),playdeck->startTime()));
++  }
+   if(!play_start_rml[playdeck->channel()].isEmpty()) {
+     play_event_player->exec(logline->resolveWildcards(
+ 					 play_start_rml[playdeck->channel()]));
+@@ -2538,6 +2561,8 @@
+     }
+   }
+   logline->setStatus(RDLogLine::Finished);
++  play_timed_pad.remove(logline->id());
++  play_timed_pad_start.remove(logline->id());
+   FreePlayDeck(playdeck);
+   logline->setPlayDeck(NULL);
+   UpdatePostPoint();
+@@ -3404,9 +3429,21 @@
+   if(logline[1]!=NULL) {
+     nextcart=logline[1]->cartNumber();
+   }
+-  if((nowcart==play_prevnow_cartnum)&&(nextcart==play_prevnext_cartnum)) {
++  QString pad_key;
++  if(logline[0]!=NULL && logline[0]->playDeck()!=NULL &&
++     play_timed_pad.contains(logline[0]->id())) {
++    RDPlayDeck *deck=static_cast<RDPlayDeck *>(logline[0]->playDeck());
++    pad_key=QString("%1:%2:%3:%4").arg(logline[0]->id()).arg(deck->serial())
++      .arg(play_timed_pad.value(logline[0]->id()).indexAt(deck->padFilePosition()))
++      .arg(logline[0]->startTime(RDLogLine::Actual).toString("HH:mm:ss.zzz"));
++  }
++  if((nowcart==play_prevnow_cartnum)&&(nextcart==play_prevnext_cartnum)&&
++     pad_key==play_prev_pad_key) {
++    delete default_now_logline;
++    delete default_next_logline;
+     return;
+   }
++  play_prev_pad_key=pad_key;
+   if(logline[0]==NULL) {
+     play_prevnow_cartnum=0;
+   }
+@@ -3647,6 +3684,25 @@
+   jo0.insert("externalEventId",ll->extEventId());
+   jo0.insert("externalData",ll->extData());
+   jo0.insert("externalAnncType",ll->extAnncType());
++
++  if(name=="now" && ll->playDeck()!=NULL && play_timed_pad.contains(ll->id())) {
++    const RDTimedPad pad=play_timed_pad.value(ll->id());
++    RDPlayDeck *deck=static_cast<RDPlayDeck *>(ll->playDeck());
++    const int file_pos=deck->padFilePosition();
++    const int index=pad.indexAt(file_pos);
++    if(index>=0) {
++      const int playback_start=deck->padFileStart()+deck->lastStartPosition();
++      const int segment_start=qMax(pad.entries[index].offset,playback_start);
++      const int delta=segment_start-playback_start;
++      const QDateTime event_start=play_timed_pad_start.value(ll->id(),start_datetime);
++      const QDateTime cue_datetime=event_start.addMSecs(deck->padSourceToWall(delta));
++      const QString cue_start=cue_datetime.toOffsetFromUtc(cue_datetime.offsetFromUtc())
++        .toString(Qt::ISODateWithMs);
++      jo0=pad.apply(jo0,file_pos,deck->padFileEnd(),cue_start);
++      jo0.insert("length",deck->padSourceToWall(qMax(0,
++        jo0.value("length").toInt()-(segment_start-pad.entries[index].offset))));
++    }
++  }
+ 
+   return jo0;
+ }
+--- deployed-5/lib/rdlogplay.h
++++ checkout/lib/rdlogplay.h
+@@ -40,6 +40,7 @@
+ #include <rdplay_deck.h>
+ #include <rdsimpleplayer.h>
+ #include <rdunixsocket.h>
++#include <rdtimedpad.h>
+ 
+ //
+ // Widget Settings
+@@ -54,6 +55,7 @@
+ {
+  Q_OBJECT
+   friend class RDLogPlayLoadGateTest;
++  friend class RDTimedPadIntegrationTest;
+   friend class RDVoiceTrackAudioTest;
+  public:
+   RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *parent);
+@@ -264,6 +266,9 @@
+   unsigned play_next_cartnum;
+   unsigned play_prevnow_cartnum;
+   unsigned play_prevnext_cartnum;
++  QMap<int,RDTimedPad> play_timed_pad;
++  QMap<int,QDateTime> play_timed_pad_start;
++  QString play_prev_pad_key;
+   RDSimplePlayer *play_audition_player;
+   int play_audition_line;
+   bool play_audition_head_played;
+--- deployed-5/lib/rdplay_deck.cpp
++++ checkout/lib/rdplay_deck.cpp
+@@ -347,6 +347,35 @@
+ int RDPlayDeck::lastStartPosition() const
+ {
+   return play_last_start_position;
++}
++
++int RDPlayDeck::padFilePosition() const
++{
++  // currentPosition advances in wall time; timed PAD uses source-file time.
++  int elapsed=currentPosition()-int(play_start_position);
++  if(play_state==RDPlayDeck::Playing || play_state==RDPlayDeck::Stopping) {
++    elapsed=play_start_time.msecsTo(QTime::currentTime());
++    if(elapsed<0) {
++      elapsed+=86400000;
++    }
++  }
++  return play_audio_point[0]+play_start_position+
++    qRound(elapsed*double(play_timescale_speed)/RD_TIMESCALE_DIVISOR);
++}
++
++int RDPlayDeck::padFileEnd() const
++{
++  return play_audio_point[1];
++}
++
++int RDPlayDeck::padFileStart() const
++{
++  return play_audio_point[0];
++}
++
++int RDPlayDeck::padSourceToWall(int msecs) const
++{
++  return qRound(msecs*RD_TIMESCALE_DIVISOR/double(play_timescale_speed));
+ }
+ 
+ 
+@@ -921,6 +950,8 @@
+ 
+ void RDPlayDeck::StopTimers()
+ {
++  // A recycled deck must not report its previous playback position.
++  play_position_timer->stop();
+   for(int i=0;i<RDPlayDeck::SizeOf;i++) {
+     if(play_point_timer[i]->isActive()) {
+       play_point_timer[i]->stop();
+--- deployed-5/lib/rdplay_deck.h
++++ checkout/lib/rdplay_deck.h
+@@ -39,6 +39,8 @@
+ {
+  Q_OBJECT
+   friend class RDLogPlayLoadGateTest;
++  friend class RDPlayDeckPositionTest;
++  friend class RDTimedPadIntegrationTest;
+ 
+  public:
+   enum State {Stopped=0,Stopping=1,Playing=2,Paused=3,Finished=4};
+@@ -64,6 +66,10 @@
+   QTime startTime() const;
+   int currentPosition() const;
+   int lastStartPosition() const;
++  int padFilePosition() const;
++  int padFileEnd() const;
++  int padFileStart() const;
++  int padSourceToWall(int msecs) const;
+   void clear();
+   void reset();
+   void cancelLoad();
+--- deployed-5/lib/rdrenderer.cpp
++++ checkout/lib/rdrenderer.cpp
+@@ -20,6 +20,8 @@
+ 
+ #include <errno.h>
+ #include <math.h>
++#include <QFileInfo>
++#include <QSaveFile>
+ 
+ #include "rdapplication.h"
+ #include "rdaudioconvert.h"
+@@ -29,6 +31,7 @@
+ #include "rdconf.h"
+ #include "rdcut.h"
+ #include "rdtempdirectory.h"
++#include "rdtimedpadstore.h"
+ 
+ #include "rdrenderer.h"
+ 
+@@ -236,6 +239,7 @@
+   : QObject(parent)
+ {
+   render_total_passes=0;
++  render_timed_pad_enabled=false;
+ }
+ 
+ 
+@@ -304,9 +308,9 @@
+ 
+     ret=Render(outfile,model,s,start_time,ignore_stops,err_msg,
+ 	       first_line,last_line,first_time,last_time);
+-    return ret;
+-  }
+-  return true;
++    return ret && (!render_timed_pad_enabled || WriteTimedPad(outfile,err_msg));
++  }
++  return !render_timed_pad_enabled || WriteTimedPad(outfile,err_msg);
+ }
+ 
+ 
+@@ -381,7 +385,65 @@
+     return false;
+   }
+ 
++  if(render_timed_pad_enabled &&
++     !RDTimedPadStore::save(RDCut::cutName(cartnum,cutnum),render_timed_pad.text(),
++                            !render_timed_pad.entries.isEmpty(),err_msg)) {
++    *err_msg=tr("Audio was rendered, but timed PAD could not be saved: ")+*err_msg;
++    return false;
++  }
+   return true;
++}
++
++void RDRenderer::setTimedPadEnabled(bool enabled)
++{
++  render_timed_pad_enabled=enabled;
++}
++
++QString RDRenderer::timedPadText() const
++{
++  return render_timed_pad.text();
++}
++
++QString RDRenderer::timedPadFilename(const QString &audioFilename)
++{
++  const QFileInfo info(audioFilename);
++  return info.path()+"/"+info.completeBaseName()+".txt";
++}
++
++bool RDRenderer::WriteTimedPad(const QString &filename,QString *error) const
++{
++  QSaveFile file(timedPadFilename(filename));
++  const QByteArray data=render_timed_pad.text().toUtf8();
++  if(!file.open(QIODevice::WriteOnly) || file.write(data)!=data.size() ||
++     !file.commit()) {
++    *error=tr("Audio was rendered, but the timed PAD file could not be saved: ")+
++      file.errorString();
++    return false;
++  }
++  return true;
++}
++
++void RDRenderer::CollectTimedPad(__RDRenderLogLine *line,int outputOffset,int duration)
++{
++  if(duration<=0) {
++    return;
++  }
++  QString text,error;
++  bool enabled=false;
++  RDTimedPad source;
++  if(!RDTimedPadStore::load(line->cut()->cutName(),&text,&enabled,&error) ||
++     (enabled && !source.parse(text,&error,line->cut()->length()))) {
++    render_warnings.push_back(tr("Timed PAD unavailable for ")+line->cut()->cutName()+": "+error);
++    source.entries.clear();
++  }
++  if(!enabled) {
++    source.entries.clear();
++  }
++  const QString title=line->title().trimmed().isEmpty()?
++    QString::asprintf("Cart %06u",line->cartNumber()):line->title();
++  // GetCutFile exports from the selected library cut's start marker.
++  render_timed_pad.appendSection(source,line->cut()->startPoint(),duration,outputOffset,
++                                 line->artist(),title);
+ }
+ 
+ 
+@@ -407,6 +469,9 @@
+   QTime current_time;
+ 
+   render_warnings.clear();
++  err_msg->clear();
++  render_timed_pad.entries.clear();
++  sf_count_t output_frames=0;
+   render_abort=false;
+ 
+   if(start_time.isNull()) {
+@@ -435,7 +500,8 @@
+   if(sf_out==NULL) {
+     fprintf(stderr,"rdrender: unable to open output file [%s]\n",
+ 	    sf_strerror(sf_out));
+-    return 1;
++    *err_msg=tr("Unable to open output audio file: ")+QString::fromUtf8(sf_strerror(sf_out));
++    return false;
+   }
+ 
+   //
+@@ -529,6 +595,10 @@
+ 	    frames=0;
+ 	  }
+ 	}
++        if(render_timed_pad_enabled) {
++          CollectTimedPad(lls.at(i),int(output_frames*1000/sf_info.samplerate),
++                          int(frames*1000/sf_info.samplerate));
++        }
+ 	pcm=new float[frames*s->channels()];
+ 	memset(pcm,0,frames*s->channels()*sizeof(float));
+ 
+@@ -537,6 +607,7 @@
+ 	}
+ 	Sum(pcm,lls.at(i),frames,s->channels());
+ 	sf_writef_float(sf_out,pcm,frames);
++        output_frames+=frames;
+ 	delete pcm;
+ 	pcm=NULL;
+ 	if(lls.at(i)->source()!=RDLogLine::Tracker) { // Don't fade voicetracks
+--- deployed-5/lib/rdrenderer.h
++++ checkout/lib/rdrenderer.h
+@@ -30,6 +30,7 @@
+ 
+ #include <rdlogmodel.h>
+ #include <rdsettings.h>
++#include <rdtimedpad.h>
+ 
+ class __RDRenderLogLine : public RDLogLine
+ {
+@@ -66,6 +67,7 @@
+ 
+ class RDRenderer : public QObject
+ {
++  friend class RDTimedPadIntegrationTest;
+   Q_OBJECT;
+  public:
+   RDRenderer(QObject *parent=0);
+@@ -81,6 +83,9 @@
+ 		    const QTime &first_time=QTime(),
+ 		    const QTime &last_time=QTime());
+   QStringList warnings() const;
++  void setTimedPadEnabled(bool enabled);
++  QString timedPadText() const;
++  static QString timedPadFilename(const QString &audioFilename);
+ 
+  public slots:
+   void abort();
+@@ -105,6 +110,10 @@
+   void ProgressMessage(const QString &msg);
+   void ProgressMessage(const QTime &time,int line,const QString &trans,
+ 		       const QString &msg);
++  bool WriteTimedPad(const QString &filename,QString *error) const;
++  void CollectTimedPad(__RDRenderLogLine *line,int outputOffset,int duration);
++  bool render_timed_pad_enabled;
++  RDTimedPad render_timed_pad;
+   QStringList render_warnings;
+   bool render_abort;
+   int render_total_passes;
+--- deployed-5/lib/rdschedgeneration.cpp
++++ checkout/lib/rdschedgeneration.cpp
+@@ -112,6 +112,9 @@
+     while(q->next()) rows[positions.value(q->value(0).toUInt())].codes.push_back(q->value(1).toString().trimmed().toUpper());
+     delete q;
+   }
++  if(group_name.compare("MUSIC",Qt::CaseInsensitive)==0) {
++    for(int i=0;i<rows.size();i++) music_carts.insert(rows.at(i).number);
++  }
+   group_carts.insert(group_name,rows); return group_carts[group_name];
+ }
+ 
+@@ -126,6 +129,28 @@
+ }
+ 
+ const QList<RDSchedGeneration::History> &RDSchedGeneration::history() const { return service_history; }
++QList<RDSchedGeneration::History> RDSchedGeneration::separationHistory(
++  const QString &group_name,int window)
++{
++  QList<History> recent;
++  if(window<=0) return recent;
++  const bool music=group_name.compare("MUSIC",Qt::CaseInsensitive)==0;
++  if(music) carts(group_name);
++  for(int i=service_history.size()-1;i>=0;i--) {
++    const History &row=service_history.at(i);
++    if(music) {
++      if(!music_carts.contains(row.cart)) continue;
++      recent.push_back(row);
++      if(recent.size()==window) break;
++    }
++    else {
++      if(row.stack_id<next_stack_id-window) break;
++      recent.push_back(row);
++    }
++  }
++  return recent;
++}
++
+ bool RDSchedGeneration::isReady(QString *err_msg) const { if(!ready&&err_msg!=NULL) *err_msg=load_error; return ready; }
+ int RDSchedGeneration::nextStackId() const { return next_stack_id; }
+ 
+--- deployed-5/lib/rdschedgeneration.h
++++ checkout/lib/rdschedgeneration.h
+@@ -17,6 +17,7 @@
+ #include <QHash>
+ #include <QList>
+ #include <QRandomGenerator>
++#include <QSet>
+ #include <QStringList>
+ 
+ #include "rdschedrotation.h"
+@@ -65,6 +66,9 @@
+   const QList<Cart> &carts(const QString &group_name);
+   const QList<Rule> &rules(const QString &clock_name);
+   const QList<History> &history() const;
++  // MUSIC title/artist windows count songs across all music categories.
++  // Other scheduler groups retain their existing stack-position windows.
++  QList<History> separationHistory(const QString &group_name,int window);
+   bool isReady(QString *err_msg) const;
+   int nextStackId() const;
+   unsigned selectCart(const QString &pool_key,const QList<unsigned> &members,
+@@ -91,6 +95,7 @@
+   int next_stack_id;
+   QList<History> service_history;
+   QHash<QString,QList<Cart> > group_carts;
++  QSet<unsigned> music_carts;
+   QHash<QString,QList<Rule> > clock_rules;
+   QHash<unsigned,int> last_scheduled;
+   RDSchedRotation rotation;
+--- deployed-5/lib/rdschedhistoryretention.cpp
++++ checkout/lib/rdschedhistoryretention.cpp
+@@ -4,6 +4,7 @@
+ //   it under the terms of the GNU General Public License version 2 as
+ //   published by the Free Software Foundation.
+ 
++#include <algorithm>
+ #include <climits>
+ #include <QSqlError>
+ 
+@@ -14,7 +15,8 @@
+ 
+ QSet<unsigned> RDSchedHistoryRetention::retainedIds(
+   const QList<RDSchedGeneration::History> &rows,
+-  const QSet<unsigned> &existing_carts,int recent_window)
++  const QSet<unsigned> &existing_carts,int recent_window,
++  const QSet<unsigned> &music_carts,int music_window)
+ {
+   QSet<unsigned> retained;
+   QHash<unsigned,RDSchedGeneration::History> latest;
+@@ -31,15 +33,30 @@
+   }
+   for(QHash<unsigned,RDSchedGeneration::History>::const_iterator it=latest.constBegin();it!=latest.constEnd();++it) retained.insert(it.value().id);
+   for(int i=0;i<rows.size();i++) if(rows.at(i).stack_id>newest-recent_window) retained.insert(rows.at(i).id);
++  if(music_window>0) {
++    QList<RDSchedGeneration::History> songs;
++    for(int i=0;i<rows.size();i++) {
++      if(music_carts.contains(rows.at(i).cart)) songs.push_back(rows.at(i));
++    }
++    std::sort(songs.begin(),songs.end(),[](const RDSchedGeneration::History &a,
++                                         const RDSchedGeneration::History &b) {
++      return a.stack_id==b.stack_id ? a.id<b.id : a.stack_id<b.stack_id;
++    });
++    for(int i=qMax(0,songs.size()-music_window);i<songs.size();i++) {
++      retained.insert(songs.at(i).id);
++    }
++  }
+   return retained;
+ }
+ 
+ QSet<unsigned> RDSchedHistoryRetention::purgeIds(
+   const QList<RDSchedGeneration::History> &rows,
+   const QSet<unsigned> &existing_carts,int recent_window,
+-  const QSet<unsigned> &eligible_ids)
++  const QSet<unsigned> &eligible_ids,const QSet<unsigned> &music_carts,
++  int music_window)
+ {
+-  const QSet<unsigned> retained=retainedIds(rows,existing_carts,recent_window);
++  const QSet<unsigned> retained=retainedIds(rows,existing_carts,recent_window,
++                                          music_carts,music_window);
+   QSet<unsigned> purge;
+   for(QSet<unsigned>::const_iterator it=eligible_ids.constBegin();
+       it!=eligible_ids.constEnd();++it) {
+@@ -142,8 +159,27 @@
+   }
+   delete q;
+ 
++  int music_window=0;
++  q=new RDSqlQuery("select MAX(greatest("
++                   "case when `TITLE_SEP`>=-1 and `TITLE_SEP`<=50000 "
++                   "then `TITLE_SEP` else 100 end,"
++                   "case when `ARTIST_SEP`>=-1 and `ARTIST_SEP`<=50000 "
++                   "then `ARTIST_SEP` else 15 end)) from `EVENTS` "
++                   "where upper(`SCHED_GROUP`)='MUSIC'",false);
++  if(!q->isActive()) {
++    error_text="PurgeStacks() aborted: could not read music separation windows: "+
++      q->lastError().text();
++    rda->syslog(LOG_ERR,"%s",error_text.toUtf8().constData());
++    if(err_msg!=NULL) *err_msg=error_text;
++    delete q;
++    return false;
++  }
++  if(q->next()&&!q->value(0).isNull()) music_window=qMax(0,q->value(0).toInt());
++  delete q;
++
+   QSet<unsigned> existing_carts;
+-  q=new RDSqlQuery("select `NUMBER` from `CART`",false);
++  QSet<unsigned> music_carts;
++  q=new RDSqlQuery("select `NUMBER`,`GROUP_NAME` from `CART`",false);
+   if(!q->isActive()) {
+     error_text="PurgeStacks() aborted: could not load existing carts: "+
+       q->lastError().text();
+@@ -154,6 +190,9 @@
+   }
+   while(q->next()) {
+     existing_carts.insert(q->value(0).toUInt());
++    if(q->value(1).toString().compare("MUSIC",Qt::CaseInsensitive)==0) {
++      music_carts.insert(q->value(0).toUInt());
++    }
+   }
+   delete q;
+ 
+@@ -233,7 +272,7 @@
+     }
+ 
+     const QSet<unsigned> purge_ids=RDSchedHistoryRetention::purgeIds(
+-      rows,existing_carts,recent_window,eligible_ids);
++      rows,existing_carts,recent_window,eligible_ids,music_carts,music_window);
+     const QList<unsigned> ids=purge_ids.values();
+     for(int first=0;first<ids.size();first+=500) {
+       QString id_list;
+--- deployed-5/lib/rdschedhistoryretention.h
++++ checkout/lib/rdschedhistoryretention.h
+@@ -21,11 +21,15 @@
+   static bool purge(QString *err_msg);
+   static QSet<unsigned> retainedIds(const QList<RDSchedGeneration::History> &rows,
+                                     const QSet<unsigned> &existing_carts,
+-                                    int recent_window);
++                                    int recent_window,
++                                    const QSet<unsigned> &music_carts=QSet<unsigned>(),
++                                    int music_window=0);
+   static QSet<unsigned> purgeIds(const QList<RDSchedGeneration::History> &rows,
+                                  const QSet<unsigned> &existing_carts,
+                                  int recent_window,
+-                                 const QSet<unsigned> &eligible_ids);
++                                 const QSet<unsigned> &eligible_ids,
++                                 const QSet<unsigned> &music_carts=QSet<unsigned>(),
++                                 int music_window=0);
+ };
+ 
+ #endif  // RDSCHEDHISTORYRETENTION_H
+--- deployed-5/rdlibrary/audio_cart.cpp
++++ checkout/rdlibrary/audio_cart.cpp
+@@ -30,6 +30,8 @@
+ #include "cdripper.h"
+ #include "globals.h"
+ #include "record_cut.h"
++#include <rdtimedpaddialog.h>
++#include <rdtimedpadstore.h>
+ 
+ bool import_active=false;
+ 
+@@ -135,6 +137,12 @@
+   rip_cut_button->setFont(buttonFont());
+   rip_cut_button->setText(tr("Rip CD"));
+   connect(rip_cut_button,SIGNAL(clicked()),this,SLOT(ripCutData()));
++
++  timed_pad_button=new QPushButton(tr("Timed\nPAD…"),this);
++  timed_pad_button->setGeometry(550,240,80,50);
++  timed_pad_button->setFont(buttonFont());
++  timed_pad_button->setEnabled(rdcart_modification_allowed);
++  connect(timed_pad_button,SIGNAL(clicked()),this,SLOT(timedPadData()));
+ 
+   //
+   // Set Control Perms
+@@ -597,6 +605,31 @@
+   edit_cut_button->setEnabled(row.isValid());
+   import_cut_button->setEnabled(row.isValid()&&rdcart_modification_allowed);
+   rip_cut_button->setEnabled(row.isValid()&&rdcart_modification_allowed);
++  timed_pad_button->setEnabled(row.isValid()&&rdcart_modification_allowed);
++}
++
++void AudioCart::timedPadData()
++{
++  const QModelIndex row=SingleSelectedLine();
++  if(!row.isValid() || !rdcart_modification_allowed) {
++    return;
++  }
++  const QString cutname=rdcart_cut_model->cutName(row);
++  QString text,error;
++  bool enabled=false;
++  if(!RDTimedPadStore::load(cutname,&text,&enabled,&error)) {
++    QMessageBox::warning(this,tr("Timed PAD"),error);
++    return;
++  }
++  RDCut cut(cutname);
++  RDTimedPadDialog dialog(cutname,text,enabled,cut.length(),this);
++  while(dialog.exec()==QDialog::Accepted) {
++    if(RDTimedPadStore::save(cutname,dialog.padText(),dialog.padEnabled(),&error)) {
++      emit cartDataChanged();
++      break;
++    }
++    QMessageBox::warning(this,tr("Timed PAD"),error);
++  }
+ }
+ 
+ 
+--- deployed-5/rdlibrary/audio_cart.h
++++ checkout/rdlibrary/audio_cart.h
+@@ -59,6 +59,7 @@
+ 			    const QItemSelection &after);
+   void ripCutData();
+   void importCutData();
++  void timedPadData();
+   
+  signals:
+   void cartDataChanged();
+@@ -82,6 +83,7 @@
+   QPushButton *edit_cut_button;
+   QPushButton *import_cut_button;
+   QPushButton *rip_cut_button;
++  QPushButton *timed_pad_button;
+   bool rdcart_modification_allowed;
+   bool rdcart_import_metadata;
+   bool rdcart_profile_rip;
+--- deployed-5/rdlogedit/render_dialog.cpp
++++ checkout/rdlogedit/render_dialog.cpp
+@@ -19,6 +19,7 @@
+ //
+ 
+ #include <QFileDialog>
++#include <QFileInfo>
+ 
+ #include <qlineedit.h>
+ #include <qmessagebox.h>
+@@ -72,6 +73,7 @@
+   // Render To Type
+   //
+   render_to_box=new QComboBox(this);
++  render_to_box->setObjectName("renderDestination");
+   render_to_box->insertItem(0,tr("Cart/Cut"));
+   render_to_box->insertItem(1,tr("File"));
+   connect(render_to_box,SIGNAL(activated(int)),this,SLOT(toChangedData(int)));
+@@ -83,6 +85,7 @@
+   // Filename
+   //
+   render_filename_edit=new QLineEdit(this);
++  render_filename_edit->setObjectName("renderFilename");
+   render_filename_edit->setReadOnly(true);
+   connect(render_filename_edit,SIGNAL(textChanged(const QString &)),
+ 	  this,SLOT(filenameChangedData(const QString &)));
+@@ -140,6 +143,12 @@
+   render_ignorestop_label->setFont(labelFont());
+   render_ignorestop_label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+ 
++  render_timed_pad_box=new QCheckBox(tr("Generate timed PAD"),this);
++  render_timed_pad_box->setChecked(true);
++  render_timed_pad_hint=new QLabel(this);
++  render_timed_pad_hint->setWordWrap(true);
++  render_timed_pad_hint->setText(tr("Save song times with the destination cut."));
++
+   //
+   // Render Button
+   //
+@@ -171,7 +180,7 @@
+ 
+ QSize RenderDialog::sizeHint() const
+ {
+-  return QSize(500,230);
++  return QSize(540,310);
+ }
+ 
+ 
+@@ -191,6 +200,9 @@
+ 
+ void RenderDialog::toChangedData(int item)
+ {
++  render_timed_pad_hint->setText(item?
++    tr("Write a matching .txt file beside the audio file."):
++    tr("Save song times with the destination cut."));
+   if(item) {
+     render_filename_label->setText(tr("Filename")+":");
+     render_filename_edit->setReadOnly(false);
+@@ -276,6 +288,23 @@
+     start_time=render_starttime_edit->time();
+   }
+   RDRenderer *r=new RDRenderer(this);
++  r->setTimedPadEnabled(render_timed_pad_box->isChecked());
++  if(render_to_box->currentIndex() && render_timed_pad_box->isChecked()) {
++    const QString filename=render_filename_edit->text();
++    const QString padfile=RDRenderer::timedPadFilename(filename);
++    if(QFileInfo(filename).absoluteFilePath()==QFileInfo(padfile).absoluteFilePath()) {
++      QMessageBox::warning(this,tr("Render Log"),tr("Choose an audio filename with an audio extension."));
++      delete r;
++      return;
++    }
++    if(QFileInfo::exists(padfile) &&
++       QMessageBox::question(this,tr("Replace Timed PAD File"),
++         tr("Replace the existing timed PAD file?\n%1").arg(padfile),
++         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) {
++      delete r;
++      return;
++    }
++  }
+   connect(r,SIGNAL(lineStarted(int,int)),this,SLOT(lineStartedData(int,int)));
+   connect(render_progress_dialog,SIGNAL(canceled()),r,SLOT(abort()));
+   if(render_to_box->currentIndex()) {
+@@ -341,6 +370,9 @@
+   render_ignorestop_label->setGeometry(10,139,135,20);
+   render_ignorestop_box->setGeometry(150,139,160,20);
+ 
++  render_timed_pad_box->setGeometry(150,170,size().width()-165,24);
++  render_timed_pad_hint->setGeometry(150,198,size().width()-165,40);
++
+   render_render_button->
+     setGeometry(size().width()-180,size().height()-60,80,50);
+   render_cancel_button->setGeometry(size().width()-90,size().height()-60,80,50);
+--- deployed-5/rdlogedit/render_dialog.h
++++ checkout/rdlogedit/render_dialog.h
+@@ -23,6 +23,7 @@
+ 
+ #include <QDateTimeEdit>
+ #include <QProgressDialog>
++#include <QCheckBox>
+ 
+ #include <rdcut_dialog.h>
+ #include <rddialog.h>
+@@ -86,6 +87,8 @@
+   QPushButton *render_filename_button;
+   QPushButton *render_render_button;
+   QPushButton *render_cancel_button;
++  QCheckBox *render_timed_pad_box;
++  QLabel *render_timed_pad_hint;
+   QString render_save_path;
+   unsigned render_to_cartnum;
+   int render_to_cutnum;
+--- deployed-5/tests/Makefile.am
++++ checkout/tests/Makefile.am
+@@ -23,12 +23,15 @@
+ MOC = @QT_MOC@
+ 
+ TESTS = voicetrack_transition_test rdcae_protocol_test rdlogplay_load_gate_test scheduler_generation_test scheduler_rotation_test ogg_audio_regression_test.sh
++TESTS += timed_pad_test
+ 
+ # The dependency for qt's Meta Object Compiler (moc)
+ moc_%.cpp:	%.h
+ 	$(MOC) $< -o $@
+ 
+-noinst_PROGRAMS = audio_convert_test\
++noinst_PROGRAMS = timed_pad_integration_test\
++                  timed_pad_test\
++                  audio_convert_test\
+                   audio_export_test\
+                   audio_import_test\
+                   audio_metadata_test\
+@@ -68,12 +71,19 @@
+                   wavewidget_test\
+                   voicetrack_transition_test\
+                   voicetrack_audio_test\
++                  play_deck_position_test\
++                  play_deck_reuse_audio_test\
+                   rdcae_protocol_test\
+                   rdlogplay_load_gate_test\
+                   scheduler_generation_benchmark\
+                   scheduler_rotation_test\
+                   scheduler_generation_test
+ 
++dist_timed_pad_test_SOURCES = timed_pad_test.cpp ../lib/rdtimedpad.cpp
++timed_pad_test_LDADD = @QT5_LIBS@
++dist_timed_pad_integration_test_SOURCES = timed_pad_integration_test.cpp
++timed_pad_integration_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
++
+ dist_audio_convert_test_SOURCES = audio_convert_test.cpp audio_convert_test.h
+ audio_convert_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@ 
+ 
+@@ -222,6 +232,23 @@
+ scheduler_rotation_test_LDADD = @QT5_LIBS@
+ 
+ EXTRA_DIST = rivendell_standard.txt\
++             run_play_deck_position.py\
++             timed_pad_editor_preview.cpp\
++             timed_pad_screens.cpp\
++             run_timed_pad_standalone.sh\
++             run_timed_pad_integration.py\
++             prepare_timed_pad_build.py\
++             prepare_timed_pad_e2e.py\
++             run_timed_pad_e2e.py\
++             run_regressions_in_e2e_namespace.py\
++             timed_pad_e2e.cpp\
++             timed_pad_capture.cpp\
++             timed_pad_file_dialog_test.cpp\
++             inspect_timed_pad_capture.py\
++             verify_timed_pad_pcm.py\
++             verify_timed_pad_metadata.py\
++             verify_timed_pad_audio_sync.py\
++             check_debian_package_set.py\
+              check_audio_features.sh\
+              ogg_audio_regression_test.py\
+              ogg_audio_regression_test.sh\
+@@ -238,3 +265,11 @@
+                        configure\
+                        Makefile.in\
+                        moc_*
++
++dist_play_deck_position_test_SOURCES = play_deck_position_test.cpp
++play_deck_position_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@\
++  @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
++
++dist_play_deck_reuse_audio_test_SOURCES = play_deck_reuse_audio_test.cpp
++play_deck_reuse_audio_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@\
++  @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
+--- deployed-5/tests/rdlogplay_load_gate_test.cpp
++++ checkout/tests/rdlogplay_load_gate_test.cpp
+@@ -1,5 +1,7 @@
+ // Regression coverage for RDLogPlay's asynchronous CAE load gate.
+ #include <QApplication>
++#include <QEventLoop>
++#include <QTimer>
+ 
+ #include <stdlib.h>
+ 
+@@ -22,6 +24,8 @@
+   int firstPlayable(RDLogPlay *play,int after=-1) const;
+   bool require(bool condition,const char *message) const;
+   QString readCommands(int fd) const;
++  bool checkReusedPosition(RDLogPlay *play,const RDLogLine &audio,
++                           int fd) const;
+   bool checkBoundaries(RDLogPlay *play,const RDLogLine &audio) const;
+   bool checkMakeNext(RDLogPlay *play,const RDLogLine &audio,int fd) const;
+ };
+@@ -57,6 +61,69 @@
+   }
+   return -1;
+ }
++
++bool RDLogPlayLoadGateTest::checkReusedPosition(RDLogPlay *play,
++                                               const RDLogLine &audio,
++                                               int fd) const
++{
++  const int first=play->lineCount();
++  play->RDLogModel::insert(first,1);
++  const int offsets[]={185313,177447,202155,177348,178541,202245};
++  for(int offset:offsets) {
++    *play->logLine(first)=audio;
++    RDLogLine *line=play->logLine(first);
++    line->setId(920001);
++    line->setPlayDeck(NULL);
++    line->setPlayPosition(0);
++    line->setStatus(RDLogLine::Scheduled);
++    line->setTimeType(RDLogLine::Relative);
++    line->setTransType(RDLogLine::Stop);
++    play->makeNext(first);
++    RDPlayDeck *old=play->GetPlayDeck();
++    old->play_serial=9900;
++    old->play_state=RDPlayDeck::Playing;
++    old->play_start_position=0;
++    old->play_start_time=QTime::currentTime().addMSecs(-offset);
++    old->playingData(9900);
++    play->FreePlayDeck(old);
++    readCommands(fd);
++    if(!require(play->StartEvent(first,RDLogLine::Play,0,
++                                RDLogLine::StartManual),
++                "could not load the recycled-deck target")) {
++      return false;
++    }
++    unsigned serial=play->play_pending_loads.firstKey();
++    QEventLoop loop;
++    QTimer::singleShot(2*POSITION_INTERVAL+30,&loop,SLOT(quit()));
++    loop.exec();  // Delay LP+ across real position-timer ticks.
++    if(!require(line->playPosition()==0,
++                "old deck timer sought the waiting song into its tail")) {
++      fprintf(stderr,"old clock=%d incoming position=%u\n",offset,
++              line->playPosition());
++      return false;
++    }
++    readCommands(fd);
++    play->playLoadedData(serial);
++    QString commands=readCommands(fd);
++    const QString seek=QString::asprintf("PP %u %d!",serial,line->startPoint());
++    const QString full=QString::asprintf("PY %u %d ",serial,
++                                        line->effectiveLength());
++    if(!require(commands.contains(seek)&&commands.contains(full),
++                "recycled deck did not request the full song from its start")) {
++      fprintf(stderr,"commands: %s\n",commands.toUtf8().constData());
++      return false;
++    }
++    RDPlayDeck *deck=(RDPlayDeck *)line->playDeck();
++    play->FreePlayDeck(deck);
++    line->setPlayDeck(NULL);
++    line->setStatus(RDLogLine::Finished);
++    readCommands(fd);
++  }
++  play->remove(first,1,false);
++  printf("Recycled-deck full-song regression: six incident offsets passed\n");
++  return true;
++}
++
+ 
+ bool RDLogPlayLoadGateTest::checkBoundaries(RDLogPlay *play,
+                                            const RDLogLine &audio) const
+@@ -323,7 +390,8 @@
+                 "loading an end-trimmed line lost its inherited start")) {
+       return 1;
+     }
+-    if(!checkMakeNext(&play,target_copy,cae_fds[1])||
++    if(!checkReusedPosition(&play,target_copy,cae_fds[1])||
++       !checkMakeNext(&play,target_copy,cae_fds[1])||
+        !checkBoundaries(&play,target_copy)) {
+       return 1;
+     }
+--- deployed-5/tests/scheduler_generation_test.cpp
++++ checkout/tests/scheduler_generation_test.cpp
+@@ -268,6 +268,147 @@
+   return window;
+ }
+ 
++static bool MusicSeparationCase(const QString &service,bool artist_separation)
++{
++  // Match the incident's 264 intervening songs and 162 nonmusic selections.
++  // An exhausted bag must not make the recent song (or artist) eligible.
++  if(!Exec(QString("insert into `SERVICES` set `NAME`='%1'").arg(service))||
++     !Exec(QString("insert into `EVENTS` set `NAME`='%1',`SCHED_GROUP`='MUSIC',"
++                   "`HAVE_CODE`='TSTMUS',`TITLE_SEP`=%2,`ARTIST_SEP`=%3").
++           arg(service).arg(artist_separation ? -1 : 411).
++           arg(artist_separation ? 411 : -1))||
++     !InsertHistory(service,1,903002,"safeartist","safetitle","TSTMUS")) return false;
++  // Keep the safe song outside the 411-song window while Baby, Baby remains
++  // inside it; otherwise this fixture would legitimately relax an empty pool.
++  for(int i=0;i<148;i++) {
++    if(!InsertHistory(service,2+i,903001,"fillerartist","fillertitle","TSTMUS")) return false;
++  }
++  if(!InsertHistory(service,150,903000,"amygrant","baby,baby","TSTMUS")) return false;
++  for(int i=0;i<264;i++) {
++    if(!InsertHistory(service,151+i,903001,"fillerartist","fillertitle","TSTMUS")) return false;
++  }
++  for(int i=0;i<162;i++) {
++    if(!InsertHistory(service,415+i,902001,"imaging","imaging","RULE")) return false;
++  }
++  QJsonArray members;
++  members.append(903000); members.append(903001); members.append(903002);
++  QJsonObject pool;
++  pool.insert("key","[\"MUSIC\",\"TSTMUS\"]");
++  pool.insert("members",members);
++  pool.insert("remaining",QJsonArray());
++  QJsonArray pools; pools.append(pool);
++  QJsonObject state;
++  state.insert("format_version",1);
++  state.insert("last_sequence",576);
++  state.insert("pools",pools);
++  QString error;
++  if(!RDSchedRotationStore::write(service,QJsonDocument(state).toJson(QJsonDocument::Compact),&error)) return false;
++  {
++    RDSchedulerServiceLock lock(service,&error);
++    RDSchedGeneration::setTestSeed(0); // The old all-entry window chooses Baby, Baby.
++    RDSchedGeneration generation(service,&lock);
++    RDEventLine event(NULL);
++    event.setName(service);
++    if(!Expect(event.load(),"music separation event loads")) return false;
++    event.setImportSource(RDEventLine::Scheduler);
++    QString report;
++    if(!Expect(event.generateLog("TSTMUSICLOG",service,"TSTMUSCLK",&report,&generation),
++               "music event generates after an exhausted rotation")||
++       !Expect(generation.history().last().cart==903002,
++               artist_separation ? "nonmusic entries do not expire music artist separation at rollover" :
++                                   "Baby Baby remains title-blocked across rollover after only 264 songs")||
++       !Expect(report.isEmpty(),"a safe song avoids separation relaxation")) return false;
++  }
++  // Drive the repeated music history outside the old global maintenance
++  // window. Counting songs requires keeping these duplicate music rows too.
++  unsigned first_filler_id=StackRowId(service,151);
++  for(int i=0;i<2000;i++) {
++    if(!InsertHistory(service,578+i,902001,"imaging","imaging","RULE")) return false;
++  }
++  QByteArray recorded_state;
++  bool state_exists=false;
++  if(!RDSchedRotationStore::read(service,&recorded_state,&state_exists,&error)||!state_exists) return false;
++  state=QJsonDocument::fromJson(recorded_state).object();
++  state.insert("last_sequence",2577);
++  if(!RDSchedRotationStore::write(service,QJsonDocument(state).toJson(QJsonDocument::Compact),&error)) return false;
++  if(!Expect(RDSchedHistoryRetention::purge(&error),"music-window maintenance succeeds")||
++     !Expect(RowExists("STACK_LINES",first_filler_id)&&StackCodeCount(first_filler_id)==1,
++             "maintenance retains duplicate rows within the song separation window")) return false;
++  RDSchedulerServiceLock restart_lock(service,&error);
++  RDSchedGeneration restarted(service,&restart_lock);
++  RDEventLine restarted_event(NULL);
++  restarted_event.setName(service);
++  if(!restarted_event.load()) return false;
++  restarted_event.setImportSource(RDEventLine::Scheduler);
++  // The safe song is also recent now, so provide a distinct unplayed member.
++  if(!Exec("insert ignore into `CART` set `NUMBER`=903003,`TYPE`=1,"
++           "`GROUP_NAME`='MUSIC',`ARTIST`='newartist',`TITLE`='newtitle'")||
++     !Exec("insert ignore into `CART_SCHED_CODES` set `CART_NUMBER`=903003,`SCHED_CODE`='TSTMUS'")) return false;
++  QString report;
++  if(!Expect(restarted_event.generateLog("TSTMUSICLOG",service,"TSTMUSCLK",&report,&restarted),
++             "music event resumes after maintenance")||
++     !Expect(restarted.history().last().cart==903003&&report.isEmpty(),
++             "restart retains song separation despite thousands of imaging selections")) return false;
++  fprintf(stdout,"music %s separation: rollover, 264 songs/162 imaging entries, maintenance and restart passed\n",
++          artist_separation ? "artist" : "title");
++  return true;
++}
++
++static bool MusicRotationCycles()
++{
++  for(unsigned i=0;i<18;i++) {
++    if(!Exec(QString("insert into `CART` set `NUMBER`=%1,`TYPE`=1,`GROUP_NAME`='MUSIC',"
++                     "`ARTIST`='cycleartist%2',`TITLE`='cycletitle%3'").arg(903100+i).arg(i/2).arg(i))||
++       !Exec(QString("insert into `CART_SCHED_CODES` set `CART_NUMBER`=%1,`SCHED_CODE`='TSTCYCLE'").arg(903100+i))) return false;
++  }
++  if(!Exec("insert into `SERVICES` set `NAME`='TSTMUSCYC'")||
++     !Exec("insert into `EVENTS` set `NAME`='TSTMUSCYC',`SCHED_GROUP`='MUSIC',"
++           "`HAVE_CODE`='TSTCYCLE',`TITLE_SEP`=8,`ARTIST_SEP`=3")||
++     !Exec("insert into `EVENTS` set `NAME`='TSTMUSIMG',`SCHED_GROUP`='TSTRULE',"
++           "`HAVE_CODE`='RULE',`TITLE_SEP`=-1,`ARTIST_SEP`=-1")) return false;
++  unsigned copied_id=InsertLogLine("TSTMUSCOPY",0);
++  if(copied_id==0||!Exec(QString("update `LOG_LINES` set `CART_NUMBER`=903100,"
++                                "`START_TIME`=57600000 where `ID`=%1").arg(copied_id))) return false;
++  QList<unsigned> played;
++  QSet<unsigned> coverage;
++  QString error;
++  RDSchedulerServiceLock lock("TSTMUSCYC",&error);
++  for(int batch=0;batch<4;batch++) {
++    RDSchedGeneration generation("TSTMUSCYC",&lock);
++    RDEventLine music(NULL),imaging(NULL);
++    music.setName("TSTMUSCYC"); imaging.setName("TSTMUSIMG");
++    if(!music.load()||!imaging.load()) return false;
++    music.setImportSource(RDEventLine::Scheduler);
++    imaging.setImportSource(RDEventLine::Scheduler);
++    QString report;
++    for(int i=0;i<18;i++) {
++      if(!music.generateLog("TSTCYCLOG","TSTMUSCYC","TSTMUSCLK",&report,&generation)) return false;
++      unsigned selected=generation.history().last().cart;
++      for(int j=qMax(0,played.size()-8);j<played.size();j++) {
++        if(!Expect(selected!=played.at(j),"music title spacing holds through repeated rotation boundaries")) return false;
++      }
++      for(int j=qMax(0,played.size()-3);j<played.size();j++) {
++        if(!Expect((selected-903100)/2!=(played.at(j)-903100)/2,
++                   "music artist spacing counts songs despite interleaved imaging")) return false;
++      }
++      played << selected; coverage.insert(selected);
++      for(int j=0;j<3;j++) {
++        if(!imaging.generateLog("TSTCYCLOG","TSTMUSCYC","TSTMUSCLK",&report,&generation)) return false;
++      }
++    }
++    if(!Expect(!report.contains("Rule broken:"),"music rotations need no separation relaxation")||
++       !Expect(RDSchedHistoryRetention::purge(&error),"music rotation maintenance succeeds between restarts")) return false;
++  }
++  if(!Expect(coverage.size()==18,"every music member remains reachable across protected rotations")||
++     !Expect(RowExists("LOG_LINES",copied_id),"intentional copied log entry is preserved")) return false;
++  QSqlQuery copied;
++  if(!Expect(copied.exec(QString("select `SOURCE`,`CART_NUMBER`,`START_TIME` from `LOG_LINES` where `ID`=%1").arg(copied_id))&&
++             copied.next()&&copied.value(0).toInt()==0&&copied.value(1).toUInt()==903100&&
++             copied.value(2).toInt()==57600000,"copied hour source, song and time remain unchanged")) return false;
++  fprintf(stdout,"music rotations: 72 songs, 216 imaging selections, title/artist spacing and copied-row preservation passed\n");
++  return true;
++}
++
+ static bool RuleExcludesTarget(const QString &service,const QString &clock,
+                                const QString &column,bool same_service)
+ {
+@@ -356,6 +497,8 @@
+      !Exec("delete from `RULE_LINES` where `CLOCK_NAME` like 'TST%'")||
+      !Exec("delete from `CART_SCHED_CODES` where `CART_NUMBER` between 902001 and 902003")||
+      !Exec("delete from `CART` where `NUMBER` between 902001 and 902003")) return 1;
++  if(!Exec("delete from `CART_SCHED_CODES` where `CART_NUMBER` between 903000 and 903199")||
++     !Exec("delete from `CART` where `NUMBER` between 903000 and 903199")) return 1;
+ 
+   for(unsigned i=0;i<2000;i++) {
+     if(!Exec(QString("insert into `CART` set `NUMBER`=%1,`TYPE`=1,`GROUP_NAME`='TSTGROUP',`ARTIST`='artist%2',`TITLE`='title%2'").arg(900000+i).arg(i))) return 1;
+@@ -369,6 +512,19 @@
+      !Exec("insert into `CART_SCHED_CODES` set `CART_NUMBER`=902002,`SCHED_CODE`='SAFE'")||
+      !Exec("insert into `CART_SCHED_CODES` set `CART_NUMBER`=902003,`SCHED_CODE`='PREV'")) return 1;
+ 
++  RDSchedGeneration::setTestSeed(17);
++  for(unsigned i=0;i<3;i++) {
++    const QString artist=i==0 ? "Amy Grant" : i==1 ? "fillerartist" : "safeartist";
++    const QString title=i==0 ? "Baby, Baby" : i==1 ? "fillertitle" : "safetitle";
++    if(!Exec(QString("insert into `CART` set `NUMBER`=%1,`TYPE`=1,`GROUP_NAME`='MUSIC',"
++                     "`ARTIST`='%2',`TITLE`='%3'").arg(903000+i).arg(artist,title))||
++       !Exec(QString("insert into `CART_SCHED_CODES` set `CART_NUMBER`=%1,`SCHED_CODE`='TSTMUS'").arg(903000+i))) return 1;
++  }
++  if(!Expect(MusicSeparationCase("TSTMUSTTL",false),"music title separation regression")||
++     !Exec("delete from `CART_SCHED_CODES` where `CART_NUMBER`=903003")||
++     !Exec("delete from `CART` where `NUMBER`=903003")||
++     !Expect(MusicSeparationCase("TSTMUSART",true),"music artist separation regression")||
++     !Expect(MusicRotationCycles(),"music spacing across multiple rotations")) return 1;
+   RDSchedGeneration::setTestSeed(17);
+   // A permanently banned seasonal song must not prevent later reshuffles.
+   for(unsigned i=0;i<11;i++) {
+@@ -849,6 +1005,22 @@
+   QSet<unsigned> retained=RDSchedHistoryRetention::retainedIds(maintenance_rows,existing_carts,2);
+   if(!Expect(retained.contains(2)&&retained.contains(3)&&!retained.contains(1)&&!retained.contains(4),"retention selector keeps latest existing carts and contiguous recent history")) return 1;
+ 
++  QList<RDSchedGeneration::History> song_rows;
++  for(int i=1;i<=6;i++) {
++    RDSchedGeneration::History row;
++    row.id=100+i; row.cart=903001; row.stack_id=i;
++    song_rows.prepend(row); // Retention must use sequence order, not input order.
++  }
++  RDSchedGeneration::History imaging_row;
++  imaging_row.id=200; imaging_row.cart=902001; imaging_row.stack_id=100;
++  song_rows << imaging_row;
++  QSet<unsigned> song_carts; song_carts << 903001;
++  QSet<unsigned> all_carts=song_carts; all_carts << 902001;
++  retained=RDSchedHistoryRetention::retainedIds(song_rows,all_carts,2,song_carts,3);
++  if(!Expect(retained.contains(104)&&retained.contains(105)&&retained.contains(106)&&
++             retained.contains(200)&&!retained.contains(101)&&!retained.contains(102)&&
++             !retained.contains(103),"song history retains exactly the configured duplicate window")) return 1;
++
+   RDSchedGeneration::clearTestSeed();
+   return 0;
+ }
+--- deployed-5/utils/rddbmgr/check.cpp
++++ checkout/utils/rddbmgr/check.cpp
+@@ -1150,6 +1150,7 @@
+   case 375:   // v4.3.x
+   case 376:   // v4.4.x
+   case 377:   // v4.5.x
++  case 378:   // Timed PAD
+     tables.push_back("AUDIO_CARDS");
+     tables.push_back("AUDIO_INPUTS");
+     tables.push_back("AUDIO_OUTPUTS");
+@@ -1159,7 +1160,7 @@
+     tables.push_back("CART");
+     tables.push_back("CARTSLOTS");
+     tables.push_back("CART_SCHED_CODES");
+-    if(schema==377) {
++    if(schema>=377) {
+       tables.push_back("RDX_9F3A2D71_SCHED_ROTATION");
+     }
+     tables.push_back("CLIPBOARD");
+--- deployed-5/utils/rddbmgr/revertschema.cpp
++++ checkout/utils/rddbmgr/revertschema.cpp
+@@ -39,6 +39,12 @@
+   //
+ 
+   // NEW SCHEMA REVERSIONS GO HERE...
++
++  if((cur_schema==378)&&(set_schema<cur_schema)) {
++    DropColumn("CUTS","TIMED_PAD");
++    DropColumn("CUTS","TIMED_PAD_ENABLED");
++    WriteSchemaVersion(--cur_schema);
++  }
+ 
+   //
+   // Revert 377
+--- deployed-5/utils/rddbmgr/updateschema.cpp
++++ checkout/utils/rddbmgr/updateschema.cpp
+@@ -11912,6 +11912,15 @@
+ 
+ 
+ 
++  if((cur_schema<378)&&(set_schema>cur_schema)) {
++    sql="alter table `CUTS` add column `TIMED_PAD` mediumtext null, "
++      "add column `TIMED_PAD_ENABLED` enum('N','Y') not null default 'N'";
++    if(!RDSqlQuery::apply(sql,err_msg)) {
++      return false;
++    }
++    WriteSchemaVersion(++cur_schema);
++  }
++
+   // NEW SCHEMA UPDATES GO HERE...
+ 
+   //

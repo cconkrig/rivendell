@@ -1,0 +1,336 @@
+--- before/lib/rdevent_line.cpp
++++ after/lib/rdevent_line.cpp
+@@ -1188,7 +1188,7 @@
+       schedCL->save();		  
+       QStringList used_titles;
+       const QList<RDSchedGeneration::History> history=
+-        generation->separationHistory(schedGroup(),titlesep);
++        generation->separationHistory(rotation_set,titlesep);
+       for(int i=0;i<history.size();i++) {
+ 	used_titles.push_back(history.at(i).title);
+       }
+@@ -1214,7 +1214,7 @@
+       schedCL->save();		  
+       QStringList used_artists;
+       const QList<RDSchedGeneration::History> history=
+-        generation->separationHistory(schedGroup(),artistsep);
++        generation->separationHistory(rotation_set,artistsep);
+       for(int i=0;i<history.size();i++) {
+ 	used_artists.push_back(history.at(i).artist);
+       }
+--- before/lib/rdschedgeneration.cpp
++++ after/lib/rdschedgeneration.cpp
+@@ -112,9 +112,6 @@
+     while(q->next()) rows[positions.value(q->value(0).toUInt())].codes.push_back(q->value(1).toString().trimmed().toUpper());
+     delete q;
+   }
+-  if(group_name.compare("MUSIC",Qt::CaseInsensitive)==0) {
+-    for(int i=0;i<rows.size();i++) music_carts.insert(rows.at(i).number);
+-  }
+   group_carts.insert(group_name,rows); return group_carts[group_name];
+ }
+ 
+@@ -130,26 +127,24 @@
+ 
+ const QList<RDSchedGeneration::History> &RDSchedGeneration::history() const { return service_history; }
+ QList<RDSchedGeneration::History> RDSchedGeneration::separationHistory(
+-  const QString &group_name,int window)
++  const QSet<unsigned> &members,int window) const
+ {
+   QList<History> recent;
+-  if(window<=0) return recent;
+-  const bool music=group_name.compare("MUSIC",Qt::CaseInsensitive)==0;
+-  if(music) carts(group_name);
++  if(window<=0||members.isEmpty()) {
++    return recent;
++  }
+   for(int i=service_history.size()-1;i>=0;i--) {
+     const History &row=service_history.at(i);
+-    if(music) {
+-      if(!music_carts.contains(row.cart)) continue;
++    if(members.contains(row.cart)) {
+       recent.push_back(row);
+-      if(recent.size()==window) break;
+-    }
+-    else {
+-      if(row.stack_id<next_stack_id-window) break;
+-      recent.push_back(row);
++      if(recent.size()==window) {
++        break;
++      }
+     }
+   }
+   return recent;
+ }
++
+ 
+ bool RDSchedGeneration::isReady(QString *err_msg) const { if(!ready&&err_msg!=NULL) *err_msg=load_error; return ready; }
+ int RDSchedGeneration::nextStackId() const { return next_stack_id; }
+--- before/lib/rdschedgeneration.h
++++ after/lib/rdschedgeneration.h
+@@ -66,9 +66,9 @@
+   const QList<Cart> &carts(const QString &group_name);
+   const QList<Rule> &rules(const QString &clock_name);
+   const QList<History> &history() const;
+-  // MUSIC title/artist windows count songs across all music categories.
+-  // Other scheduler groups retain their existing stack-position windows.
+-  QList<History> separationHistory(const QString &group_name,int window);
++  // Count selections from this event's category/code-filtered pool.
++  QList<History> separationHistory(const QSet<unsigned> &members,
++                                  int window) const;
+   bool isReady(QString *err_msg) const;
+   int nextStackId() const;
+   unsigned selectCart(const QString &pool_key,const QList<unsigned> &members,
+@@ -95,7 +95,6 @@
+   int next_stack_id;
+   QList<History> service_history;
+   QHash<QString,QList<Cart> > group_carts;
+-  QSet<unsigned> music_carts;
+   QHash<QString,QList<Rule> > clock_rules;
+   QHash<unsigned,int> last_scheduled;
+   RDSchedRotation rotation;
+--- before/lib/rdschedhistoryretention.cpp
++++ after/lib/rdschedhistoryretention.cpp
+@@ -12,11 +12,12 @@
+ #include "rddb.h"
+ #include "rdescape_string.h"
+ #include "rdschedhistoryretention.h"
++#include "rdschedcartlist.h"
+ 
+ QSet<unsigned> RDSchedHistoryRetention::retainedIds(
+   const QList<RDSchedGeneration::History> &rows,
+   const QSet<unsigned> &existing_carts,int recent_window,
+-  const QSet<unsigned> &music_carts,int music_window)
++  const QList<SeparationWindow> &windows)
+ {
+   QSet<unsigned> retained;
+   QHash<unsigned,RDSchedGeneration::History> latest;
+@@ -33,17 +34,21 @@
+   }
+   for(QHash<unsigned,RDSchedGeneration::History>::const_iterator it=latest.constBegin();it!=latest.constEnd();++it) retained.insert(it.value().id);
+   for(int i=0;i<rows.size();i++) if(rows.at(i).stack_id>newest-recent_window) retained.insert(rows.at(i).id);
+-  if(music_window>0) {
+-    QList<RDSchedGeneration::History> songs;
+-    for(int i=0;i<rows.size();i++) {
+-      if(music_carts.contains(rows.at(i).cart)) songs.push_back(rows.at(i));
+-    }
+-    std::sort(songs.begin(),songs.end(),[](const RDSchedGeneration::History &a,
+-                                         const RDSchedGeneration::History &b) {
+-      return a.stack_id==b.stack_id ? a.id<b.id : a.stack_id<b.stack_id;
+-    });
+-    for(int i=qMax(0,songs.size()-music_window);i<songs.size();i++) {
+-      retained.insert(songs.at(i).id);
++  if(!windows.isEmpty()) {
++    QList<RDSchedGeneration::History> ordered=rows;
++    std::sort(ordered.begin(),ordered.end(),
++      [](const RDSchedGeneration::History &a,
++         const RDSchedGeneration::History &b) {
++        return a.stack_id==b.stack_id ? a.id<b.id : a.stack_id<b.stack_id;
++      });
++    for(const SeparationWindow &window:windows) {
++      int remaining=window.length;
++      for(int i=ordered.size()-1;i>=0&&remaining>0;i--) {
++        if(window.carts.contains(ordered.at(i).cart)) {
++          retained.insert(ordered.at(i).id);
++          remaining--;
++        }
++      }
+     }
+   }
+   return retained;
+@@ -52,11 +57,11 @@
+ QSet<unsigned> RDSchedHistoryRetention::purgeIds(
+   const QList<RDSchedGeneration::History> &rows,
+   const QSet<unsigned> &existing_carts,int recent_window,
+-  const QSet<unsigned> &eligible_ids,const QSet<unsigned> &music_carts,
+-  int music_window)
++  const QSet<unsigned> &eligible_ids,
++  const QList<SeparationWindow> &windows)
+ {
+   const QSet<unsigned> retained=retainedIds(rows,existing_carts,recent_window,
+-                                          music_carts,music_window);
++                                          windows);
+   QSet<unsigned> purge;
+   for(QSet<unsigned>::const_iterator it=eligible_ids.constBegin();
+       it!=eligible_ids.constEnd();++it) {
+@@ -159,42 +164,105 @@
+   }
+   delete q;
+ 
+-  int music_window=0;
+-  q=new RDSqlQuery("select MAX(greatest("
+-                   "case when `TITLE_SEP`>=-1 and `TITLE_SEP`<=50000 "
+-                   "then `TITLE_SEP` else 100 end,"
+-                   "case when `ARTIST_SEP`>=-1 and `ARTIST_SEP`<=50000 "
+-                   "then `ARTIST_SEP` else 15 end)) from `EVENTS` "
+-                   "where upper(`SCHED_GROUP`)='MUSIC'",false);
+-  if(!q->isActive()) {
+-    error_text="PurgeStacks() aborted: could not read music separation windows: "+
+-      q->lastError().text();
+-    rda->syslog(LOG_ERR,"%s",error_text.toUtf8().constData());
+-    if(err_msg!=NULL) *err_msg=error_text;
+-    delete q;
+-    return false;
+-  }
+-  if(q->next()&&!q->value(0).isNull()) music_window=qMax(0,q->value(0).toInt());
+-  delete q;
+-
++  // Keep a separate selection-count window for every event/clock pool.
++  // Candidate filters use the same code matcher as log generation.
++  auto scopeError=[&](const QString &part) {
++    error_text="PurgeStacks() aborted: could not read "+part+": "+
++      q->lastError().text();
++    rda->syslog(LOG_ERR,"%s",error_text.toUtf8().constData());
++    if(err_msg!=NULL) {
++      *err_msg=error_text;
++    }
++    delete q;
++    return false;
++  };
+   QSet<unsigned> existing_carts;
+-  QSet<unsigned> music_carts;
++  QHash<QString,QList<unsigned> > categories;
+   q=new RDSqlQuery("select `NUMBER`,`GROUP_NAME` from `CART`",false);
+   if(!q->isActive()) {
+-    error_text="PurgeStacks() aborted: could not load existing carts: "+
+-      q->lastError().text();
+-    rda->syslog(LOG_ERR,"%s",error_text.toUtf8().constData());
+-    if(err_msg!=NULL) *err_msg=error_text;
+-    delete q;
+-    return false;
++    return scopeError("cart categories");
+   }
+   while(q->next()) {
+-    existing_carts.insert(q->value(0).toUInt());
+-    if(q->value(1).toString().compare("MUSIC",Qt::CaseInsensitive)==0) {
+-      music_carts.insert(q->value(0).toUInt());
+-    }
+-  }
+-  delete q;
++    unsigned number=q->value(0).toUInt();
++    existing_carts.insert(number);
++    categories[q->value(1).toString().trimmed().toUpper()].append(number);
++  }
++  delete q;
++  QHash<unsigned,QStringList> codes;
++  q=new RDSqlQuery("select `CART_NUMBER`,`SCHED_CODE` "
++                   "from `CART_SCHED_CODES`",false);
++  if(!q->isActive()) {
++    return scopeError("cart scheduler codes");
++  }
++  while(q->next()) {
++    codes[q->value(0).toUInt()].append(q->value(1).toString());
++  }
++  delete q;
++  QHash<QString,QStringList> exclusions;
++  q=new RDSqlQuery("select `CLOCK_NAME`,`CODE` from `RULE_LINES` "
++                   "where `MAX_ROW`=0",false);
++  if(!q->isActive()) {
++    return scopeError("clock code exclusions");
++  }
++  while(q->next()) {
++    exclusions[q->value(0).toString().trimmed().toUpper()].
++      append(q->value(1).toString());
++  }
++  delete q;
++  QHash<QString,SeparationWindow> scopes;
++  q=new RDSqlQuery("select `EVENTS`.`SCHED_GROUP`,`HAVE_CODE`,`HAVE_CODE2`,"
++    "case when `TITLE_SEP` between -1 and 50000 then `TITLE_SEP` "
++    "else 100 end,case when `ARTIST_SEP` between -1 and 50000 "
++    "then `ARTIST_SEP` else 15 end,`CLOCK_LINES`.`CLOCK_NAME` "
++    "from `EVENTS` left join `CLOCK_LINES` on "
++    "`CLOCK_LINES`.`EVENT_NAME`=`EVENTS`.`NAME`",false);
++  if(!q->isActive()) {
++    return scopeError("event separation filters");
++  }
++  while(q->next()) {
++    const int length=qMax(q->value(3).toInt(),q->value(4).toInt());
++    if(length<=0) {
++      continue;
++    }
++    RDSchedCartList candidates;
++    const QString category=q->value(0).toString().trimmed().toUpper();
++    for(unsigned number:categories.value(category)) {
++      candidates.insertItem(number,0,0,QString(),QString(),
++                            codes.value(number));
++    }
++    QStringList required;
++    for(int column=1;column<=2;column++) {
++      const QString code=q->value(column).toString();
++      if(!code.isEmpty()) {
++        required.append(code);
++      }
++    }
++    candidates.retainWithCodes(required);
++    for(const QString &code:exclusions.value(
++          q->value(5).toString().trimmed().toUpper())) {
++      candidates.removeWithCode(code);
++    }
++    QList<unsigned> members=candidates.cartNumbers();
++    if(members.isEmpty()) {
++      continue;
++    }
++    std::sort(members.begin(),members.end());
++    QString key;
++    for(unsigned number:members) {
++      key+=QString::number(number)+",";
++    }
++    if(!scopes.contains(key)) {
++      SeparationWindow window;
++      window.carts=QSet<unsigned>(members.begin(),members.end());
++      window.length=length;
++      scopes.insert(key,window);
++    }
++    else {
++      scopes[key].length=qMax(scopes[key].length,length);
++    }
++  }
++  delete q;
++  const QList<SeparationWindow> windows=scopes.values();
+ 
+   QStringList services;
+   q=new RDSqlQuery("select `NAME` from `SERVICES`",false);
+@@ -272,7 +340,7 @@
+     }
+ 
+     const QSet<unsigned> purge_ids=RDSchedHistoryRetention::purgeIds(
+-      rows,existing_carts,recent_window,eligible_ids,music_carts,music_window);
++      rows,existing_carts,recent_window,eligible_ids,windows);
+     const QList<unsigned> ids=purge_ids.values();
+     for(int first=0;first<ids.size();first+=500) {
+       QString id_list;
+--- before/lib/rdschedhistoryretention.h
++++ after/lib/rdschedhistoryretention.h
+@@ -17,19 +17,21 @@
+ class RDSchedHistoryRetention
+ {
+  public:
++  struct SeparationWindow {
++    QSet<unsigned> carts;
++    int length;
++  };
+   // Run the same service-locked maintenance path used by rdmaint.
+   static bool purge(QString *err_msg);
+-  static QSet<unsigned> retainedIds(const QList<RDSchedGeneration::History> &rows,
+-                                    const QSet<unsigned> &existing_carts,
+-                                    int recent_window,
+-                                    const QSet<unsigned> &music_carts=QSet<unsigned>(),
+-                                    int music_window=0);
+-  static QSet<unsigned> purgeIds(const QList<RDSchedGeneration::History> &rows,
+-                                 const QSet<unsigned> &existing_carts,
+-                                 int recent_window,
+-                                 const QSet<unsigned> &eligible_ids,
+-                                 const QSet<unsigned> &music_carts=QSet<unsigned>(),
+-                                 int music_window=0);
++  static QSet<unsigned> retainedIds(
++    const QList<RDSchedGeneration::History> &rows,
++    const QSet<unsigned> &existing_carts,int recent_window,
++    const QList<SeparationWindow> &windows=QList<SeparationWindow>());
++  static QSet<unsigned> purgeIds(
++    const QList<RDSchedGeneration::History> &rows,
++    const QSet<unsigned> &existing_carts,int recent_window,
++    const QSet<unsigned> &eligible_ids,
++    const QList<SeparationWindow> &windows=QList<SeparationWindow>());
+ };
+ 
+ #endif  // RDSCHEDHISTORYRETENTION_H

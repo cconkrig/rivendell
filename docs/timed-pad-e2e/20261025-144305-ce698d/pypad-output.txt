@@ -1,0 +1,14 @@
+810001|1|PAD Test Artist 01|Opening - 330 Hz|6000
+810001|1|PAD Test Artist 01|Opening - 330 Hz|3439
+810001|1|PAD Test Artist 02|Track 02 - 440 Hz|14000
+810001|1|PAD Test Artist 04|Midpoint A - 660 Hz|4000
+810001|1|PAD Test Artist 05|Midpoint B - 770 Hz|2682000
+810001|1|PAD Test Artist 06|Closing A - 880 Hz|3000
+810001|1|PAD Test Artist 07|Closing B - 990 Hz|2000
+810002|1|PAD Test Artist 01|Opening - 330 Hz|6000
+810002|1|PAD Test Artist 01|Opening - 330 Hz|3446
+810002|1|PAD Test Artist 02|Track 02 - 440 Hz|14000
+810002|1|PAD Test Artist 04|Midpoint A - 660 Hz|4000
+810002|1|PAD Test Artist 05|Midpoint B - 770 Hz|2682000
+810002|1|PAD Test Artist 06|Closing A - 880 Hz|3000
+810002|1|PAD Test Artist 07|Closing B - 990 Hz|2000

@@ -266,7 +266,8 @@ bool RDClock::validate(const QTime &start_time,int length,int except_line)
 
 
 bool RDClock::generateLog(int hour,const QString &logname,
-			  const QString &svc_name,QString *errors)
+			  const QString &svc_name,QString *errors,
+			  RDSchedGeneration *generation)
 {
   QString sql;
   RDSqlQuery *q;
@@ -279,14 +280,27 @@ bool RDClock::generateLog(int hour,const QString &logname,
     "from `CLOCK_LINES` where "+
     "`CLOCK_NAME`='"+RDEscapeString(clock_name)+"' "+
     "order by `START_TIME`";
-  q=new RDSqlQuery(sql);
+  q=new RDSqlQuery(sql,false);
+  if(!q->isActive()) {
+    *errors+=QObject::tr("Unable to read clock events: ")+clock_name+"\n";
+    delete q;
+    return false;
+  }
   while(q->next()) {
     eventline.setName(q->value(0).toString());
-    eventline.load();
+    if(!eventline.load()) {
+      *errors+=QObject::tr("Unable to load clock event: ")+
+        q->value(0).toString()+"\n";
+      delete q;
+      return false;
+    }
     eventline.setStartTime(QTime(0,0,0).addMSecs(q->value(1).toInt()).
 			   addSecs(3600*hour));
     eventline.setLength(q->value(2).toInt());
-    eventline.generateLog(logname,svc_name,clock_name,errors);
+    if(!eventline.generateLog(logname,svc_name,clock_name,errors,generation)) {
+      delete q;
+      return false;
+    }
     eventline.clear();
   }
   delete q;

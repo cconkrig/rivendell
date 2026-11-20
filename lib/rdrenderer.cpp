@@ -20,6 +20,8 @@
 
 #include <errno.h>
 #include <math.h>
+#include <QFileInfo>
+#include <QSaveFile>
 
 #include "rdapplication.h"
 #include "rdaudioconvert.h"
@@ -29,6 +31,7 @@
 #include "rdconf.h"
 #include "rdcut.h"
 #include "rdtempdirectory.h"
+#include "rdtimedpadstore.h"
 
 #include "rdrenderer.h"
 
@@ -236,6 +239,7 @@ RDRenderer::RDRenderer(QObject *parent)
   : QObject(parent)
 {
   render_total_passes=0;
+  render_timed_pad_enabled=false;
 }
 
 
@@ -304,9 +308,9 @@ bool RDRenderer::renderToFile(const QString &outfile,RDLogModel *model,
 
     ret=Render(outfile,model,s,start_time,ignore_stops,err_msg,
 	       first_line,last_line,first_time,last_time);
-    return ret;
+    return ret && (!render_timed_pad_enabled || WriteTimedPad(outfile,err_msg));
   }
-  return true;
+  return !render_timed_pad_enabled || WriteTimedPad(outfile,err_msg);
 }
 
 
@@ -381,7 +385,65 @@ bool RDRenderer::renderToCart(unsigned cartnum,int cutnum,RDLogModel *model,
     return false;
   }
 
+  if(render_timed_pad_enabled &&
+     !RDTimedPadStore::save(RDCut::cutName(cartnum,cutnum),render_timed_pad.text(),
+                            !render_timed_pad.entries.isEmpty(),err_msg)) {
+    *err_msg=tr("Audio was rendered, but timed PAD could not be saved: ")+*err_msg;
+    return false;
+  }
   return true;
+}
+
+void RDRenderer::setTimedPadEnabled(bool enabled)
+{
+  render_timed_pad_enabled=enabled;
+}
+
+QString RDRenderer::timedPadText() const
+{
+  return render_timed_pad.text();
+}
+
+QString RDRenderer::timedPadFilename(const QString &audioFilename)
+{
+  const QFileInfo info(audioFilename);
+  return info.path()+"/"+info.completeBaseName()+".txt";
+}
+
+bool RDRenderer::WriteTimedPad(const QString &filename,QString *error) const
+{
+  QSaveFile file(timedPadFilename(filename));
+  const QByteArray data=render_timed_pad.text().toUtf8();
+  if(!file.open(QIODevice::WriteOnly) || file.write(data)!=data.size() ||
+     !file.commit()) {
+    *error=tr("Audio was rendered, but the timed PAD file could not be saved: ")+
+      file.errorString();
+    return false;
+  }
+  return true;
+}
+
+void RDRenderer::CollectTimedPad(__RDRenderLogLine *line,int outputOffset,int duration)
+{
+  if(duration<=0) {
+    return;
+  }
+  QString text,error;
+  bool enabled=false;
+  RDTimedPad source;
+  if(!RDTimedPadStore::load(line->cut()->cutName(),&text,&enabled,&error) ||
+     (enabled && !source.parse(text,&error,line->cut()->length()))) {
+    render_warnings.push_back(tr("Timed PAD unavailable for ")+line->cut()->cutName()+": "+error);
+    source.entries.clear();
+  }
+  if(!enabled) {
+    source.entries.clear();
+  }
+  const QString title=line->title().trimmed().isEmpty()?
+    QString::asprintf("Cart %06u",line->cartNumber()):line->title();
+  // GetCutFile exports from the selected library cut's start marker.
+  render_timed_pad.appendSection(source,line->cut()->startPoint(),duration,outputOffset,
+                                 line->artist(),title);
 }
 
 
@@ -407,6 +469,9 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
   QTime current_time;
 
   render_warnings.clear();
+  err_msg->clear();
+  render_timed_pad.entries.clear();
+  sf_count_t output_frames=0;
   render_abort=false;
 
   if(start_time.isNull()) {
@@ -435,7 +500,8 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
   if(sf_out==NULL) {
     fprintf(stderr,"rdrender: unable to open output file [%s]\n",
 	    sf_strerror(sf_out));
-    return 1;
+    *err_msg=tr("Unable to open output audio file: ")+QString::fromUtf8(sf_strerror(sf_out));
+    return false;
   }
 
   //
@@ -529,6 +595,10 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
 	    frames=0;
 	  }
 	}
+        if(render_timed_pad_enabled) {
+          CollectTimedPad(lls.at(i),int(output_frames*1000/sf_info.samplerate),
+                          int(frames*1000/sf_info.samplerate));
+        }
 	pcm=new float[frames*s->channels()];
 	memset(pcm,0,frames*s->channels()*sizeof(float));
 
@@ -537,6 +607,7 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
 	}
 	Sum(pcm,lls.at(i),frames,s->channels());
 	sf_writef_float(sf_out,pcm,frames);
+        output_frames+=frames;
 	delete pcm;
 	pcm=NULL;
 	if(lls.at(i)->source()!=RDLogLine::Tracker) { // Don't fade voicetracks

@@ -1,0 +1,41 @@
+{
+  "live_access": "read-only SSH: package query, checksums, dpkg verification, process maps, SELECT schema version",
+  "live_schema": 377,
+  "checkout_schema": 378,
+  "installed_package_versions": {
+    "rivendell": "4.5.0-cybercomp-5",
+    "rivendell-dev": "4.5.0-cybercomp-5",
+    "rivendell-importers": "4.5.0-cybercomp-5",
+    "rivendell-opsguide": "4.5.0-cybercomp-5",
+    "rivendell-select": "4.5.0-cybercomp-5",
+    "rivendell-webapi": "4.5.0-cybercomp-5",
+    "rivendell-webget": "4.5.0-cybercomp-5"
+  },
+  "payload_sha256_live_and_package": {
+    "/usr/lib/librd-4.5.0-cybercomp.so": "a2cda0d26db706868e2ca324dcf04fd5737482688d0897dbc064b1fab657cf87",
+    "/usr/bin/rdairplay": "2e83178fbf768ebd87f824236f3946f07d1fdd788133dea3d76b6355d6764612",
+    "/usr/sbin/caed": "27f2b3cee638cf62a6e8a5d2bf4661a350058e0b7ba57c19c3ff884c2ad4c5e1",
+    "/usr/sbin/rdvairplayd": "cbe83c2527f731d1192fc536158712046172ce3c658bb3ed61b8ba229f1d16c1"
+  },
+  "md5sums_control_sha256_live_and_package": {
+    "rivendell": "f0852636436c4a639d75ebc17db9022fd67c45abf2d086aad7ab53379cac03bb",
+    "rivendell-dev": "1814ced71f8acb2d7b8e5a10aef91bc87e214f6b5b2412a736f71db9777064d6",
+    "rivendell-importers": "0f94ab0d143a05ebb3e7be0503599f662206bd10bdade45c108deb9fd511d12a",
+    "rivendell-opsguide": "ddcbf771282c6f91e9da4e5cb6cfc90e6af81a25a27954a78654cb89635e604c",
+    "rivendell-select": "6d1dc52e699e4579a689a3e3f3aa0149c6c41a708527208bd5684680d8442951",
+    "rivendell-webapi": "26092b646be856de98498aede36d4f63d99c34f84a88321590b4dd96ebb2ff15",
+    "rivendell-webget": "c6c76cc781e0882d4c991ec04e093406e79d54a5b31ca9f1f4ac51dffeba33a0"
+  },
+  "dpkg_verification_output": "No discrepancies printed for any of the seven packages.",
+  "running_rdairplay_pid": 3123,
+  "running_library_mapped_path": "/usr/lib/librd-4.5.0-cybercomp.so",
+  "retained_source_root": "/root/.cache/rivendell-log-generation-validation/upstream-clean-20260930/rivendell",
+  "line_endings_normalized": true,
+  "inventory_counts": {
+    "changed_since_build": 32,
+    "same_as_build": 2518,
+    "new_since_build": 145,
+    "already_absent_in_build": 2
+  },
+  "scope": "Snapshot before adding this comparison report; generated build outputs ignored by Git are not source changes."
+}

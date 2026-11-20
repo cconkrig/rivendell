@@ -64,6 +64,7 @@
 class RDTrackerWidget : public RDWidget
 {
   Q_OBJECT
+  friend class RDVoiceTrackAudioTest;
  public:
   RDTrackerWidget(QString *import_path,QWidget *parent=0);
   ~RDTrackerWidget();

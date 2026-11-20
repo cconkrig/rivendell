@@ -1,0 +1,39 @@
+{"event":"services_ready","monotonic":8704.722128744,"time":"2026-10-25T14:54:04.017"}
+{"cart":810001,"event":"import_complete","length":5400000,"monotonic":8758.426969323,"time":"2026-10-25T14:54:58.139"}
+{"cart":810001,"event":"play_request","expected":"Opening - 330 Hz","monotonic":8758.444824008,"offset":0,"scenario":"pause_resume","stage":"original","time":"2026-10-25T14:54:58.157"}
+{"cart":810001,"event":"playing","expected":"Opening - 330 Hz","monotonic":8758.54675918,"offset":0,"scenario":"pause_resume","stage":"original","time":"2026-10-25T14:54:58.259"}
+{"event":"pause_request","monotonic":8761.053780236,"stage":"original","time":"2026-10-25T14:55:00.766"}
+{"event":"paused","monotonic":8761.087054751,"position":2561,"stage":"original","time":"2026-10-25T14:55:00.799"}
+{"event":"resume_request","monotonic":8768.089051114,"position":2561,"stage":"original","time":"2026-10-25T14:55:08.821"}
+{"event":"resumed","monotonic":8768.147370175,"stage":"original","time":"2026-10-25T14:55:08.879"}
+{"event":"cue_after_resume","monotonic":8771.551915597,"position":6008,"stage":"original","time":"2026-10-25T14:55:12.283"}
+{"event":"stop_request","monotonic":8773.054248833,"stage":"original","time":"2026-10-25T14:55:13.786"}
+{"cart":810001,"event":"play_request","expected":"Midpoint A - 660 Hz","monotonic":8773.609462324,"offset":2704000,"scenario":"midpoint","stage":"original","time":"2026-10-25T14:55:14.341"}
+{"cart":810001,"event":"playing","expected":"Midpoint A - 660 Hz","monotonic":8773.691117406,"offset":2704000,"scenario":"midpoint","stage":"original","time":"2026-10-25T14:55:14.423"}
+{"event":"midpoint_cue","monotonic":8777.69622141,"stage":"original","time":"2026-10-25T14:55:18.428"}
+{"event":"stop_request","monotonic":8779.204615047,"stage":"original","time":"2026-10-25T14:55:19.936"}
+{"cart":810001,"event":"play_request","expected":"Closing A - 880 Hz","monotonic":8779.758920688,"offset":5395000,"scenario":"near_end","stage":"original","time":"2026-10-25T14:55:20.490"}
+{"cart":810001,"event":"playing","expected":"Closing A - 880 Hz","monotonic":8779.838664139,"offset":5395000,"scenario":"near_end","stage":"original","time":"2026-10-25T14:55:20.570"}
+{"event":"closing_cue","monotonic":8782.841475226,"stage":"original","time":"2026-10-25T14:55:23.573"}
+{"event":"natural_end","monotonic":8784.697978982,"stage":"original","time":"2026-10-25T14:55:25.430"}
+{"event":"render_start","monotonic":8785.412281002,"time":"2026-10-25T14:55:26.144"}
+{"event":"render_complete","monotonic":8851.568714023,"time":"2026-10-25T14:56:33.898"}
+{"cart":810002,"event":"import_complete","length":5400000,"monotonic":8916.213327487,"time":"2026-10-25T14:57:40.364"}
+{"event":"roundtrip_text_loaded","monotonic":8916.673022145,"time":"2026-10-25T14:57:40.823"}
+{"cart":810002,"event":"play_request","expected":"Opening - 330 Hz","monotonic":8916.690241955,"offset":0,"scenario":"pause_resume","stage":"roundtrip","time":"2026-10-25T14:57:40.840"}
+{"cart":810002,"event":"playing","expected":"Opening - 330 Hz","monotonic":8916.777226109,"offset":0,"scenario":"pause_resume","stage":"roundtrip","time":"2026-10-25T14:57:40.927"}
+{"event":"pause_request","monotonic":8919.281350453,"stage":"roundtrip","time":"2026-10-25T14:57:43.432"}
+{"event":"paused","monotonic":8919.316857094,"position":2549,"stage":"roundtrip","time":"2026-10-25T14:57:43.467"}
+{"event":"resume_request","monotonic":8926.322901536,"position":2549,"stage":"roundtrip","time":"2026-10-25T14:57:51.432"}
+{"event":"resumed","monotonic":8926.380495335,"stage":"roundtrip","time":"2026-10-25T14:57:51.489"}
+{"event":"cue_after_resume","monotonic":8929.883423739,"position":6086,"stage":"roundtrip","time":"2026-10-25T14:57:54.992"}
+{"event":"stop_request","monotonic":8931.38835701,"stage":"roundtrip","time":"2026-10-25T14:57:56.497"}
+{"cart":810002,"event":"play_request","expected":"Midpoint A - 660 Hz","monotonic":8931.949559695,"offset":2704000,"scenario":"midpoint","stage":"roundtrip","time":"2026-10-25T14:57:57.058"}
+{"cart":810002,"event":"playing","expected":"Midpoint A - 660 Hz","monotonic":8932.079645091,"offset":2704000,"scenario":"midpoint","stage":"roundtrip","time":"2026-10-25T14:57:57.188"}
+{"event":"midpoint_cue","monotonic":8936.084941946,"stage":"roundtrip","time":"2026-10-25T14:58:01.194"}
+{"event":"stop_request","monotonic":8937.588465659,"stage":"roundtrip","time":"2026-10-25T14:58:02.697"}
+{"cart":810002,"event":"play_request","expected":"Closing A - 880 Hz","monotonic":8938.146385754,"offset":5395000,"scenario":"near_end","stage":"roundtrip","time":"2026-10-25T14:58:03.255"}
+{"cart":810002,"event":"playing","expected":"Closing A - 880 Hz","monotonic":8938.232719938,"offset":5395000,"scenario":"near_end","stage":"roundtrip","time":"2026-10-25T14:58:03.341"}
+{"event":"closing_cue","monotonic":8941.23700728,"stage":"roundtrip","time":"2026-10-25T14:58:06.346"}
+{"event":"natural_end","monotonic":8943.173848698,"stage":"roundtrip","time":"2026-10-25T14:58:08.282"}
+{"checks":104,"event":"PASS","fixture_duration_ms":5400000,"monotonic":8943.87664765,"time":"2026-10-25T14:58:08.985"}

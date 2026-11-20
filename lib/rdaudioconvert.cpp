@@ -44,6 +44,7 @@
 #ifdef HAVE_VORBIS
 #include <ogg/ogg.h>
 #include <vorbis/vorbisenc.h>
+#include <vorbis/vorbisfile.h>
 #endif  // HAVE_VORBIS
 #ifdef HAVE_FLAC
 #include <FLAC++/encoder.h>
@@ -391,153 +392,102 @@ RDAudioConvert::ErrorCode RDAudioConvert::Stage1Flac(const QString &dstfile,
 
 
 RDAudioConvert::ErrorCode RDAudioConvert::Stage1Vorbis(const QString &dstfile,
-						       RDWaveFile *wave)
+					       RDWaveFile *wave)
 {
 #ifdef HAVE_VORBIS
   SNDFILE *sf_dst=NULL;
   SF_INFO sf_dst_info;
-  ogg_sync_state ogg_sync;
-  ogg_stream_state ogg_stream;
-  ogg_packet ogg_packet;
-  ogg_page ogg_page;
-  vorbis_info vorbis_info;
-  vorbis_comment vorbis_comment;
-  vorbis_dsp_state vorbis_dsp;
-  vorbis_block vorbis_block;
-  int fd;
-  ssize_t n;
-  long serialno=-1;
-  bool vorbis_ready=false;
-  int frames;
-  float **pcm;
-  float pcmbuf[32768];
+  OggVorbis_File vorbis_file;
+  vorbis_info *vorbis_info=NULL;
+  float **vorbis_pcm=NULL;
+  float *pcm=NULL;
+  long frames=0;
+  int bitstream=0;
+  int channels=0;
+  long samplerate=0;
   sf_count_t start=0;
-  sf_count_t end=wave->getSampleLength();
+  sf_count_t end=0;
+  sf_count_t total=0;
   sf_count_t total_frames=0;
 
-  //
-  // Open Destination
-  //
-  memset(&sf_dst_info,0,sizeof(sf_dst_info));
-  sf_dst_info.format=SF_FORMAT_WAV|SF_FORMAT_FLOAT;
-  sf_dst_info.channels=wave->getChannels();
-  sf_dst_info.samplerate=wave->getSamplesPerSec();
-  if((sf_dst=sf_open(dstfile.toUtf8(),SFM_WRITE,&sf_dst_info))==NULL) {
-    return RDAudioConvert::ErrorNoDestination;
+  if(ov_fopen(wave->getName().toUtf8(),&vorbis_file)<0) {
+    return RDAudioConvert::ErrorInvalidSource;
   }
-
-  //
-  // Initialize Decoder
-  //
-  if((fd=open(wave->getName().toUtf8(),O_RDONLY))<0) {
-    sf_close(sf_dst);
-    return RDAudioConvert::ErrorNoSource;
+  vorbis_info=ov_info(&vorbis_file,-1);
+  total=ov_pcm_total(&vorbis_file,-1);
+  if((vorbis_info==NULL)||(total<0)||(vorbis_info->channels<1)||
+     (vorbis_info->rate<1)) {
+    ov_clear(&vorbis_file);
+    return RDAudioConvert::ErrorInvalidSource;
   }
-  ogg_sync_init(&ogg_sync);
-  vorbis_info_init(&vorbis_info);
-  vorbis_comment_init(&vorbis_comment);
-
-  //
-  // Decode
-  //
+  channels=vorbis_info->channels;
+  samplerate=vorbis_info->rate;
+  end=total;
   if(conv_start_point>0) {
-    start=(double)conv_start_point*(double)wave->getSamplesPerSec()/1000.0;
+    start=((sf_count_t)conv_start_point*(sf_count_t)vorbis_info->rate)/1000;
   }
   if(conv_end_point>=0) {
-    end=(double)conv_end_point*(double)wave->getSamplesPerSec()/1000.0;
+    end=((sf_count_t)conv_end_point*(sf_count_t)vorbis_info->rate)/1000;
   }
-  while((n=read(fd,ogg_sync_buffer(&ogg_sync,4096),4096))>0) {
-    ogg_sync_wrote(&ogg_sync,n);
-    while(ogg_sync_pageout(&ogg_sync,&ogg_page)==1) {
-      if(serialno<0) {
-	serialno=ogg_page_serialno(&ogg_page);
-	ogg_stream_init(&ogg_stream,serialno);
-      }
-      if(ogg_stream_pagein(&ogg_stream,&ogg_page)==0) {
-	while(ogg_stream_packetout(&ogg_stream,&ogg_packet)==1) {
-	  switch(ogg_packet.packetno) {
-	  case 0:  // Start Packet
-	  case 1:  // Comment Packet
-	    vorbis_synthesis_headerin(&vorbis_info,&vorbis_comment,&ogg_packet);
-	    break;
+  if(start>total) {
+    start=total;
+  }
+  if(end>total) {
+    end=total;
+  }
+  if((ov_pcm_seek(&vorbis_file,start)!=0)||(end<start)) {
+    ov_clear(&vorbis_file);
+    return RDAudioConvert::ErrorInvalidSource;
+  }
+  end-=start;
 
-	  case 2:  // Codebook Packet
-	    vorbis_synthesis_headerin(&vorbis_info,&vorbis_comment,&ogg_packet);
-	    vorbis_synthesis_init(&vorbis_dsp,&vorbis_info);
-	    vorbis_block_init(&vorbis_dsp,&vorbis_block);
-	    vorbis_ready=true;
-	    break;
-
-	  default: // Audio Packets
-	    if(vorbis_synthesis(&vorbis_block,&ogg_packet)==0) {
-	      vorbis_synthesis_blockin(&vorbis_dsp,&vorbis_block);
-	    }
-	    while((frames=vorbis_synthesis_pcmout(&vorbis_dsp,&pcm))>0) {
-	      for(int i=0;i<frames;i++) {
-		for(int j=0;j<wave->getChannels();j++) {
-		  pcmbuf[wave->getChannels()*i+j]=pcm[j][i];
-		}
-	      }
-	      if(total_frames>=start) {
-		if((total_frames+frames)<end) {    // Write entire buffer 
-		  UpdatePeak(pcmbuf,frames*wave->getChannels());
-		  sf_writef_float(sf_dst,pcmbuf,frames);
-		}
-		else {
-		  if(total_frames<(total_frames+frames)) {  // Write start of buffer
-		    UpdatePeak(pcmbuf,
-			       (total_frames+frames-end)*wave->getChannels());
-		    sf_writef_float(sf_dst,pcmbuf,total_frames+frames-end);
-		    //
-		    // Done -- no need to decode the rest
-		    //
-		    if(vorbis_ready) {
-		      vorbis_block_clear(&vorbis_block);
-		      vorbis_dsp_clear(&vorbis_dsp);
-		    }
-		    vorbis_info_clear(&vorbis_info);
-		    vorbis_comment_clear(&vorbis_comment);
-		    ogg_stream_clear(&ogg_stream);
-		    ogg_sync_clear(&ogg_sync);
-		    ::close(fd);
-		    sf_close(sf_dst);
-
-		    return RDAudioConvert::ErrorOk;
-		  }
-		}
-	      }
-	      else {
-		int diff=total_frames+frames-start;
-		if(diff>0) {   // Write end of buffer
-		  UpdatePeak(pcmbuf+diff,(frames-diff)*wave->getChannels());
-		  sf_writef_float(sf_dst,pcmbuf+diff,frames-diff);
-		}
-	      }
-	      total_frames+=frames;
-	      vorbis_synthesis_read(&vorbis_dsp,frames);
-	    }
-	    break;
-	  }
-	}
+  memset(&sf_dst_info,0,sizeof(sf_dst_info));
+  sf_dst_info.format=SF_FORMAT_WAV|SF_FORMAT_FLOAT;
+  sf_dst_info.channels=channels;
+  sf_dst_info.samplerate=samplerate;
+  if((sf_dst=sf_open(dstfile.toUtf8(),SFM_WRITE,&sf_dst_info))==NULL) {
+    ov_clear(&vorbis_file);
+    return RDAudioConvert::ErrorNoDestination;
+  }
+  pcm=new float[2048*channels];
+  while((frames=ov_read_float(&vorbis_file,&vorbis_pcm,2048,&bitstream))>0) {
+    vorbis_info=ov_info(&vorbis_file,bitstream);
+    if((vorbis_info==NULL)||(vorbis_info->channels!=channels)||
+       (vorbis_info->rate!=samplerate)) {
+      frames=-1;
+      break;
+    }
+    sf_count_t write_frames=frames;
+    if((total_frames+write_frames)>end) {
+      write_frames=end-total_frames;
+    }
+    for(int i=0;i<write_frames;i++) {
+      for(int j=0;j<channels;j++) {
+	pcm[i*channels+j]=vorbis_pcm[j][i];
       }
     }
+    if(write_frames>0) {
+      UpdatePeak(pcm,write_frames*channels);
+      if(sf_writef_float(sf_dst,pcm,write_frames)!=write_frames) {
+	delete[] pcm;
+	sf_close(sf_dst);
+	ov_clear(&vorbis_file);
+	return RDAudioConvert::ErrorNoSpace;
+      }
+      total_frames+=write_frames;
+    }
+    if(total_frames>=end) {
+      break;
+    }
   }
+  delete[] pcm;
+  int sf_err=sf_close(sf_dst);
+  ov_clear(&vorbis_file);
 
-  //
-  // Clean Up
-  //
-  if(vorbis_ready) {
-    vorbis_block_clear(&vorbis_block);
-    vorbis_dsp_clear(&vorbis_dsp);
+  if((frames<0)||(total_frames<end)) {
+    return RDAudioConvert::ErrorInvalidSource;
   }
-  vorbis_info_clear(&vorbis_info);
-  vorbis_comment_clear(&vorbis_comment);
-  ogg_stream_clear(&ogg_stream);
-  ogg_sync_clear(&ogg_sync);
-  ::close(fd);
-  sf_close(sf_dst);
-
-  return RDAudioConvert::ErrorOk;
+  return sf_err==0 ? RDAudioConvert::ErrorOk : RDAudioConvert::ErrorNoSpace;
 #else
   return RDAudioConvert::ErrorFormatNotSupported;
 #endif  // HAVE_VORBIS
@@ -1275,12 +1225,12 @@ RDAudioConvert::ErrorCode RDAudioConvert::Stage3Flac(SNDFILE *src_sf,
 
 
 RDAudioConvert::ErrorCode RDAudioConvert::Stage3Vorbis(SNDFILE *src_sf,
-						       SF_INFO *src_sf_info,
-						       const QString &dstfile)
+					       SF_INFO *src_sf_info,
+					       const QString &dstfile)
 {
 #ifdef HAVE_VORBIS
   ogg_stream_state ogg_stream;
-  ogg_page ogg_page;
+  ogg_page output_page;
   ogg_packet header;
   ogg_packet comment;
   ogg_packet codebook;
@@ -1293,6 +1243,54 @@ RDAudioConvert::ErrorCode RDAudioConvert::Stage3Vorbis(SNDFILE *src_sf,
   float **vorbis;
   sf_count_t n;
   int dst_fd=-1;
+  float quality=0.0;
+  bool info_ready=false;
+  bool comment_ready=false;
+  bool dsp_ready=false;
+  bool block_ready=false;
+  bool stream_ready=false;
+
+  if(conv_settings->quality()==static_cast<unsigned>(-1)) {
+    quality=-0.1;
+  }
+  else {
+    if(conv_settings->quality()>10) {
+      return RDAudioConvert::ErrorInvalidSettings;
+    }
+    quality=((float)conv_settings->quality())/10.0;
+  }
+
+  auto cleanup=[&]() {
+    bool ret=true;
+    if(dst_fd>=0) {
+      if(::close(dst_fd)<0) {
+	ret=false;
+      }
+      dst_fd=-1;
+    }
+    delete[] pcm;
+    pcm=NULL;
+    if(stream_ready) {
+      ogg_stream_clear(&ogg_stream);
+    }
+    if(block_ready) {
+      vorbis_block_clear(&vorbis_block);
+    }
+    if(dsp_ready) {
+      vorbis_dsp_clear(&vorbis_dsp);
+    }
+    if(comment_ready) {
+      vorbis_comment_clear(&vorbis_comment);
+    }
+    if(info_ready) {
+      vorbis_info_clear(&vorbis_info);
+    }
+    return ret;
+  };
+  auto write_page=[&](ogg_page *page) {
+    return (write(dst_fd,page->header,page->header_len)==page->header_len)&&
+      (write(dst_fd,page->body,page->body_len)==page->body_len);
+  };
 
   //
   // Open Destination File
@@ -1307,31 +1305,56 @@ RDAudioConvert::ErrorCode RDAudioConvert::Stage3Vorbis(SNDFILE *src_sf,
   // Initialize the Encoder
   //
   vorbis_info_init(&vorbis_info);
+  info_ready=true;
   switch(vorbis_encode_init_vbr(&vorbis_info,src_sf_info->channels,
 				src_sf_info->samplerate,
-				conv_settings->quality())) {
+				quality)) {
   case OV_EFAULT:
   default:
     rda->syslog(LOG_WARNING,"vorbis_encode_init_vbr() failure");
+    cleanup();
     return RDAudioConvert::ErrorInternal;
 
   case OV_EINVAL:
   case OV_EIMPL:
+    cleanup();
     return RDAudioConvert::ErrorInvalidSettings;
 
   case 0:
     break;
   }
   vorbis_comment_init(&vorbis_comment);
+  comment_ready=true;
   // Metadata stuff goes here...
-  vorbis_analysis_init(&vorbis_dsp,&vorbis_info);
-  vorbis_block_init(&vorbis_dsp,&vorbis_block);
-  vorbis_analysis_headerout(&vorbis_dsp,&vorbis_comment,
-			    &header,&comment,&codebook);
-  ogg_stream_init(&ogg_stream,rand());
+  if(vorbis_analysis_init(&vorbis_dsp,&vorbis_info)!=0) {
+    cleanup();
+    return RDAudioConvert::ErrorInternal;
+  }
+  dsp_ready=true;
+  if(vorbis_block_init(&vorbis_dsp,&vorbis_block)!=0) {
+    cleanup();
+    return RDAudioConvert::ErrorInternal;
+  }
+  block_ready=true;
+  if(vorbis_analysis_headerout(&vorbis_dsp,&vorbis_comment,
+			       &header,&comment,&codebook)!=0) {
+    cleanup();
+    return RDAudioConvert::ErrorInternal;
+  }
+  if(ogg_stream_init(&ogg_stream,rand())!=0) {
+    cleanup();
+    return RDAudioConvert::ErrorInternal;
+  }
+  stream_ready=true;
   ogg_stream_packetin(&ogg_stream,&header);
   ogg_stream_packetin(&ogg_stream,&comment);
   ogg_stream_packetin(&ogg_stream,&codebook);
+  while(ogg_stream_flush(&ogg_stream,&output_page)!=0) {
+    if(!write_page(&output_page)) {
+      cleanup();
+      return RDAudioConvert::ErrorNoSpace;
+    }
+  }
   pcm=new float[2048*src_sf_info->channels];
 
   //
@@ -1346,93 +1369,46 @@ RDAudioConvert::ErrorCode RDAudioConvert::Stage3Vorbis(SNDFILE *src_sf,
     }
     vorbis_analysis_wrote(&vorbis_dsp,n);
     while(vorbis_analysis_blockout(&vorbis_dsp,&vorbis_block)>0) {
-      vorbis_analysis(&vorbis_block,&ogg_packet);
-      ogg_stream_packetin(&ogg_stream,&ogg_packet);
-      while(ogg_stream_pageout(&ogg_stream,&ogg_page)!=0) {
-	if(write(dst_fd,ogg_page.header,ogg_page.header_len)!=
-	   ogg_page.header_len) {
-	  ::close(dst_fd);
-	  delete pcm;
-	  ogg_stream_clear(&ogg_stream);
-	  vorbis_comment_clear(&vorbis_comment);
-	  vorbis_info_clear(&vorbis_info);
-	  return RDAudioConvert::ErrorNoSpace; 
+      if((vorbis_analysis(&vorbis_block,NULL)!=0)||
+	 (vorbis_bitrate_addblock(&vorbis_block)!=0)) {
+	cleanup();
+	return RDAudioConvert::ErrorInternal;
 	}
-	if(write(dst_fd,ogg_page.body,ogg_page.body_len)!=
-	   ogg_page.body_len) {
-	  ::close(dst_fd);
-	  delete pcm;
-	  ogg_stream_clear(&ogg_stream);
-	  vorbis_comment_clear(&vorbis_comment);
-	  vorbis_info_clear(&vorbis_info);
-	  return RDAudioConvert::ErrorNoSpace; 
+      while(vorbis_bitrate_flushpacket(&vorbis_dsp,&ogg_packet)!=0) {
+	ogg_stream_packetin(&ogg_stream,&ogg_packet);
+	while(ogg_stream_pageout(&ogg_stream,&output_page)!=0) {
+	  if(!write_page(&output_page)) {
+	    cleanup();
+	    return RDAudioConvert::ErrorNoSpace;
+	  }
 	}
       }
-    }
-    while(ogg_stream_flush(&ogg_stream,&ogg_page)!=0) {
-      if(write(dst_fd,ogg_page.header,ogg_page.header_len)!=
-	 ogg_page.header_len) {
-	  ::close(dst_fd);
-	  delete pcm;
-	  ogg_stream_clear(&ogg_stream);
-	  vorbis_comment_clear(&vorbis_comment);
-	  vorbis_info_clear(&vorbis_info);
-	  return RDAudioConvert::ErrorNoSpace; 
-	}
-      }
-    if(write(dst_fd,ogg_page.body,ogg_page.body_len)!=
-       ogg_page.body_len) {
-      ::close(dst_fd);
-      delete pcm;
-      ogg_stream_clear(&ogg_stream);
-      vorbis_comment_clear(&vorbis_comment);
-      vorbis_info_clear(&vorbis_info);
-      return RDAudioConvert::ErrorNoSpace; 
     }
   }
-  vorbis=vorbis_analysis_buffer(&vorbis_dsp,0);
+  if(sf_error(src_sf)!=SF_ERR_NO_ERROR) {
+    cleanup();
+    return RDAudioConvert::ErrorInternal;
+  }
   vorbis_analysis_wrote(&vorbis_dsp,0);
   while(vorbis_analysis_blockout(&vorbis_dsp,&vorbis_block)>0) {
-    vorbis_analysis(&vorbis_block,&ogg_packet);
-    ogg_stream_packetin(&ogg_stream,&ogg_packet);
-    while(ogg_stream_pageout(&ogg_stream,&ogg_page)!=0) {
-      if(write(dst_fd,ogg_page.header,ogg_page.header_len)!=
-	 ogg_page.header_len) {
-	::close(dst_fd);
-	delete pcm;
-	ogg_stream_clear(&ogg_stream);
-	vorbis_comment_clear(&vorbis_comment);
-	vorbis_info_clear(&vorbis_info);
-	return RDAudioConvert::ErrorNoSpace; 
-      }
-      if(write(dst_fd,ogg_page.body,ogg_page.body_len)!=
-	 ogg_page.body_len) {
-	::close(dst_fd);
-	delete pcm;
-	ogg_stream_clear(&ogg_stream);
-	vorbis_comment_clear(&vorbis_comment);
-	vorbis_info_clear(&vorbis_info);
-	return RDAudioConvert::ErrorNoSpace; 
+    if((vorbis_analysis(&vorbis_block,NULL)!=0)||
+       (vorbis_bitrate_addblock(&vorbis_block)!=0)) {
+      cleanup();
+      return RDAudioConvert::ErrorInternal;
+    }
+    while(vorbis_bitrate_flushpacket(&vorbis_dsp,&ogg_packet)!=0) {
+      ogg_stream_packetin(&ogg_stream,&ogg_packet);
+      while(ogg_stream_pageout(&ogg_stream,&output_page)!=0) {
+	if(!write_page(&output_page)) {
+	  cleanup();
+	  return RDAudioConvert::ErrorNoSpace;
+	}
       }
     }
   }
-  while(ogg_stream_flush(&ogg_stream,&ogg_page)!=0) {
-    if(write(dst_fd,ogg_page.header,ogg_page.header_len)!=
-       ogg_page.header_len) {
-      ::close(dst_fd);
-      delete pcm;
-      ogg_stream_clear(&ogg_stream);
-      vorbis_comment_clear(&vorbis_comment);
-      vorbis_info_clear(&vorbis_info);
-      return RDAudioConvert::ErrorNoSpace; 
-    }
-    if(write(dst_fd,ogg_page.body,ogg_page.body_len)!=
-       ogg_page.body_len) {
-      ::close(dst_fd);
-      delete pcm;
-      ogg_stream_clear(&ogg_stream);
-      vorbis_comment_clear(&vorbis_comment);
-      vorbis_info_clear(&vorbis_info);
+  while(ogg_stream_flush(&ogg_stream,&output_page)!=0) {
+    if(!write_page(&output_page)) {
+      cleanup();
       return RDAudioConvert::ErrorNoSpace; 
     }
   }
@@ -1440,11 +1416,9 @@ RDAudioConvert::ErrorCode RDAudioConvert::Stage3Vorbis(SNDFILE *src_sf,
   //
   // Clean Up
   //
-  ::close(dst_fd);
-  delete pcm;
-  ogg_stream_clear(&ogg_stream);
-  vorbis_comment_clear(&vorbis_comment);
-  vorbis_info_clear(&vorbis_info);
+  if(!cleanup()) {
+    return RDAudioConvert::ErrorNoSpace;
+  }
 
   return RDAudioConvert::ErrorOk;
 #else

@@ -1,0 +1,247 @@
+make: Entering directory '/tmp/rivendell-position-20261112/rdlogmanager'
+  CXX      add_clock.o
+  CXX      add_event.o
+  CXX      commandline_ops.o
+  CXX      clocklistview.o
+  CXX      clocklistmodel.o
+  CXX      edit_clock.o
+add_clock.cpp: In member function ‘void AddClock::clockNameChangedData(const QString&)’:
+add_clock.cpp:155:27: warning: ‘QStringList QString::split(const QString&, SplitBehavior, Qt::CaseSensitivity) const’ is deprecated: Use split(const QString &sep, Qt::SplitBehavior ...) variant instead [-Wdeprecated-declarations]
+  155 |   QStringList f0=str.split(" ",QString::SkipEmptyParts);
+      |                  ~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtCore/qobject.h:47,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qwidget.h:45,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qdialog.h:44,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qmessagebox.h:45,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/QMessageBox:1,
+                 from add_clock.cpp:21:
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qstring.h:606:17: note: declared here
+  606 |     QStringList split(const QString &sep, SplitBehavior behavior,
+      |                 ^~~~~
+edit_clock.cpp: In member function ‘void EditClock::UpdateClock(int)’:
+edit_clock.cpp:606:41: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  606 |                edit_title_metrics->width(edit_clocks_model->clockName()))/2,
+      |                ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qwidget.h:50,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qdialog.h:44,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qcolordialog.h:45,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/QColorDialog:1,
+                 from edit_clock.cpp:21:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+  CXX      edit_event.o
+  CXX      edit_eventline.o
+  CXX      edit_grid.o
+  CXX      edit_note.o
+  CXX      edit_perms.o
+  CXX      edit_schedrules.o
+edit_grid.cpp: In constructor ‘EditGrid::EditGrid(QString, QWidget*)’:
+edit_grid.cpp:51:55: warning: ‘static QString QDate::longDayName(int, MonthNameType)’ is deprecated: Use QLocale::dayName or QLocale::standaloneDayName [-Wdeprecated-declarations]
+   51 |     edit_day_boxes[i]=new QGroupBox(QDate::longDayName(i+1),this);
+      |                                     ~~~~~~~~~~~~~~~~~~^~~~~
+In file included from ../lib/rdescape_string.h:25,
+                 from edit_grid.cpp:25:
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qdatetime.h:112:24: note: declared here
+  112 |         static QString longDayName(int weekday, MonthNameType type = DateFormat);
+      |                        ^~~~~~~~~~~
+edit_grid.cpp:67:55: warning: ‘static QString QDate::longDayName(int, MonthNameType)’ is deprecated: Use QLocale::dayName or QLocale::standaloneDayName [-Wdeprecated-declarations]
+   67 |     edit_day_boxes[i]=new QGroupBox(QDate::longDayName(i+1),this);
+      |                                     ~~~~~~~~~~~~~~~~~~^~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qdatetime.h:112:24: note: declared here
+  112 |         static QString longDayName(int weekday, MonthNameType type = DateFormat);
+      |                        ^~~~~~~~~~~
+  CXX      edit_schedcoderules.o
+  CXX      edit_track.o
+  CXX      eventlistmodel.o
+  CXX      eventwidget.o
+  CXX      generate_log.o
+  CXX      importcartsmodel.o
+  CXX      importcartsview.o
+  CXX      importcartswidget.o
+eventwidget.cpp: In member function ‘virtual void EventWidget::resizeEvent(QResizeEvent*)’:
+eventwidget.cpp:839:42: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  839 |                 labelFontMetrics()->width(event_firsttrans_label->text()+" "),
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtGui/qpainter.h:59,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtGui/QPainter:1,
+                 from eventwidget.cpp:21:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+eventwidget.cpp:847:42: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  847 |                 labelFontMetrics()->width(tr("transition.")),20);
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+eventwidget.cpp:851:42: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  851 |                 labelFontMetrics()->width(event_defaulttrans_label->text()+" "),
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+eventwidget.cpp:859:42: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  859 |                 labelFontMetrics()->width(tr("transition.")),20);
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+eventwidget.cpp:871:42: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  871 |                 labelFontMetrics()->width(event_autofill_slop_label1->text()),
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+eventwidget.cpp:876:37: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  876 |            labelFontMetrics()->width(event_autofill_slop_label->text()+" "),15);
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+importcartsmodel.cpp: In member function ‘void ImportCartsModel::save(RDLogLine::TransType)’:
+importcartsmodel.cpp:375:16: warning: ‘QString& QString::sprintf(const char*, ...)’ is deprecated: Use asprintf(), arg() or QTextStream instead [-Wdeprecated-declarations]
+  374 |       sql+=QString().
+      |            ~~~~~~~~~~
+  375 |         sprintf("`CART_NUMBER`=%u,",d_texts.at(i).at(0).toString().toUInt())+
+      |         ~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtCore/qobject.h:47,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtCore/QObject:1,
+                 from ../lib/rdcoreapplication.h:27,
+                 from ../lib/rdapplication.h:24,
+                 from importcartsmodel.cpp:21:
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qstring.h:390:14: note: declared here
+  390 |     QString &sprintf(const char *format, ...) Q_ATTRIBUTE_FORMAT_PRINTF(2, 3);
+      |              ^~~~~~~
+importcartsmodel.cpp: In member function ‘bool ImportCartsModel::moveUp(const QModelIndex&)’:
+importcartsmodel.cpp:452:25: warning: ‘void QList<T>::swap(int, int) [with T = QString]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  452 |   d_marker_comments.swap(row.row(),row.row()-1);
+      |   ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtCore/qobject.h:49:
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:453:15: warning: ‘void QList<T>::swap(int, int) [with T = QList<QVariant>]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  453 |   d_texts.swap(row.row(),row.row()-1);
+      |   ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:454:15: warning: ‘void QList<T>::swap(int, int) [with T = QVariant]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  454 |   d_icons.swap(row.row(),row.row()-1);
+      |   ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:455:21: warning: ‘void QList<T>::swap(int, int) [with T = RDLogLine::Type]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  455 |   d_event_types.swap(row.row(),row.row()-1);
+      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:456:21: warning: ‘void QList<T>::swap(int, int) [with T = RDLogLine::TransType]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  456 |   d_trans_types.swap(row.row(),row.row()-1);
+      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:457:17: warning: ‘void QList<T>::swap(int, int) [with T = int]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  457 |   d_lengths.swap(row.row(),row.row()-1);
+      |   ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp: In member function ‘bool ImportCartsModel::moveDown(const QModelIndex&)’:
+importcartsmodel.cpp:471:25: warning: ‘void QList<T>::swap(int, int) [with T = QString]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  471 |   d_marker_comments.swap(row.row(),row.row()+1);
+      |   ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:472:15: warning: ‘void QList<T>::swap(int, int) [with T = QList<QVariant>]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  472 |   d_texts.swap(row.row(),row.row()+1);
+      |   ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:473:21: warning: ‘void QList<T>::swap(int, int) [with T = RDLogLine::Type]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  473 |   d_event_types.swap(row.row(),row.row()+1);
+      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:474:21: warning: ‘void QList<T>::swap(int, int) [with T = RDLogLine::TransType]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  474 |   d_trans_types.swap(row.row(),row.row()+1);
+      |   ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:475:17: warning: ‘void QList<T>::swap(int, int) [with T = int]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  475 |   d_lengths.swap(row.row(),row.row()+1);
+      |   ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+importcartsmodel.cpp:476:15: warning: ‘void QList<T>::swap(int, int) [with T = QVariant]’ is deprecated: Use QList<T>::swapItemsAt() [-Wdeprecated-declarations]
+  476 |   d_icons.swap(row.row(),row.row()+1);
+      |   ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qlist.h:225:10: note: declared here
+  225 |     void swap(int i, int j) { swapItemsAt(i, j); }
+      |          ^~~~
+  CXX      librarytableview.o
+  CXX      list_clocks.o
+  CXX      list_events.o
+  CXX      list_grids.o
+  CXX      list_svcs.o
+  CXX      logobject.o
+  CXX      pick_report_dates.o
+  CXX      rdlogmanager.o
+  CXX      rename_item.o
+  CXX      schedrulesmodel.o
+  CXX      svc_rec.o
+  CXX      svc_rec_dialog.o
+  CXX      viewreportdialog.o
+  CXX      moc_add_clock.o
+  CXX      moc_add_event.o
+svc_rec.cpp: In constructor ‘SvcRec::SvcRec(const QString&, QWidget*)’:
+svc_rec.cpp:64:76: warning: ‘static QString QDate::longMonthName(int, MonthNameType)’ is deprecated: Use QLocale::monthName or QLocale::standaloneMonthName [-Wdeprecated-declarations]
+   64 |     pick_month_box->insertItem(pick_month_box->count(),QDate::longMonthName(i));
+      |                                                        ~~~~~~~~~~~~~~~~~~~~^~~
+In file included from ../lib/rdescape_string.h:25,
+                 from svc_rec.cpp:23:
+/usr/include/x86_64-linux-gnu/qt5/QtCore/qdatetime.h:110:24: note: declared here
+  110 |         static QString longMonthName(int month, MonthNameType type = DateFormat);
+      |                        ^~~~~~~~~~~~~
+  CXX      moc_clocklistmodel.o
+  CXX      moc_edit_clock.o
+  CXX      moc_edit_event.o
+  CXX      moc_edit_eventline.o
+  CXX      moc_edit_grid.o
+  CXX      moc_edit_note.o
+  CXX      moc_edit_perms.o
+  CXX      moc_edit_schedrules.o
+  CXX      moc_edit_schedcoderules.o
+  CXX      moc_edit_track.o
+  CXX      moc_eventlistmodel.o
+  CXX      moc_eventwidget.o
+  CXX      moc_generate_log.o
+  CXX      moc_importcartsmodel.o
+  CXX      moc_importcartsview.o
+  CXX      moc_importcartswidget.o
+  CXX      moc_list_clocks.o
+  CXX      moc_list_events.o
+  CXX      moc_list_grids.o
+  CXX      moc_list_svcs.o
+  CXX      moc_pick_report_dates.o
+  CXX      moc_rdlogmanager.o
+  CXX      moc_rename_item.o
+  CXX      moc_schedrulesmodel.o
+  CXX      moc_svc_rec.o
+  CXX      moc_svc_rec_dialog.o
+  CXX      moc_viewreportdialog.o
+  CXXLD    rdlogmanager
+make: Leaving directory '/tmp/rivendell-position-20261112/rdlogmanager'
+make: Entering directory '/tmp/rivendell-position-20261112/utils/rdmaint'
+  CXX      rdmaint.o
+  CXXLD    rdmaint
+make: Leaving directory '/tmp/rivendell-position-20261112/utils/rdmaint'

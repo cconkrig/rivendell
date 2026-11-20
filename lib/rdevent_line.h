@@ -42,6 +42,8 @@ class __RDEventLine_GeneratorState
   int link_id;
 };
 
+class RDSchedGeneration;
+
 
 class RDEventLine
 {
@@ -92,7 +94,8 @@ class RDEventLine
   bool loadBypass();
   bool save(RDConfig *config);
   bool generateLog(const QString &logname,const QString &svcname,
-		   const QString &clockname,QString *report);
+		   const QString &clockname,QString *report,
+		   RDSchedGeneration *generation=NULL);
   void linkLog(RDLogModel *e,RDLog *log,const QString &svcname,
 	       RDLogLine *link_logline,const QString &track_str,
 	       const QString &label_cart,const QString &track_cart,
@@ -107,9 +110,10 @@ class RDEventLine
 				bool inline_tfc);
   
  private:
-  void GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
+  bool GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
 			       const QString &logname,const QString &svcname,
-			       const QString &clockname,QString *report);
+			       const QString &clockname,QString *report,
+			       RDSchedGeneration *generation);
   int GetLength(unsigned cartnum,int def_length=0);
   QString event_name;
   bool event_using_bypass;

@@ -6,6 +6,10 @@ NO WHITESPACE,NEWLINE OR CARRIAGE RETURN CHARACTERS IN THESE STRINGS!
 PACKAGE_VERSION - Primary version string for Rivendell itself.
                   See https://semver.org/.
 
+After changing PACKAGE_VERSION, run make clean in an existing tree before
+regenerating the configure metadata and rebuilding. The version is supplied in
+compiler flags; changing those flags does not invalidate existing objects.
+
 RIVWEBCAPI_CURRENT -  ABI versioning for rivwebcapi. Each file should contain
 RIVWEBCAPI_REVISION - a single integer, updated as follows:
 RIVWEBCAPI_AGE

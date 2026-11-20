@@ -1,0 +1,21 @@
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=185313 incoming position=185514
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=177447 incoming position=177648
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=202155 incoming position=205704
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=177348 incoming position=177548
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=178541 incoming position=178742
+FAIL: reset stops the old deck position timer
+FAIL: reused deck leaves the incoming song at its beginning
+old clock=202245 incoming position=202445
+FAIL: clear/cancel stops position reporting
+FAIL: clear/cancel stops position reporting
+play_deck_position_test: 26 checks, 14 failures

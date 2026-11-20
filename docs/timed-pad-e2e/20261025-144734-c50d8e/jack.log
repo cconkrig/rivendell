@@ -1,0 +1,17 @@
+no message buffer overruns
+no message buffer overruns
+no message buffer overruns
+jackdmp 1.9.21
+Copyright 2001-2005 Paul Davis and others.
+Copyright 2004-2016 Grame.
+Copyright 2016-2022 Filipe Coelho.
+jackdmp comes with ABSOLUTELY NO WARRANTY
+This is free software, and you are welcome to redistribute it
+under certain conditions; see the file COPYING for details
+JACK server starting in non-realtime mode
+self-connect-mode is "Don't restrict self connect requests"
+JackEngine::XRun: client = timed_pad_capture was not finished, state = Running
+JackAudioDriver::ProcessGraphAsyncMaster: Process error
+Jack main caught signal 15
+JackPosixProcessSync::LockedTimedWait error usec = 1000000 err = Connection timed out
+JackEngine::ClientCloseAux wait error ref = 2

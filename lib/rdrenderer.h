@@ -30,6 +30,7 @@
 
 #include <rdlogmodel.h>
 #include <rdsettings.h>
+#include <rdtimedpad.h>
 
 class __RDRenderLogLine : public RDLogLine
 {
@@ -66,6 +67,7 @@ class __RDRenderLogLine : public RDLogLine
 
 class RDRenderer : public QObject
 {
+  friend class RDTimedPadIntegrationTest;
   Q_OBJECT;
  public:
   RDRenderer(QObject *parent=0);
@@ -81,6 +83,9 @@ class RDRenderer : public QObject
 		    const QTime &first_time=QTime(),
 		    const QTime &last_time=QTime());
   QStringList warnings() const;
+  void setTimedPadEnabled(bool enabled);
+  QString timedPadText() const;
+  static QString timedPadFilename(const QString &audioFilename);
 
  public slots:
   void abort();
@@ -105,6 +110,10 @@ class RDRenderer : public QObject
   void ProgressMessage(const QString &msg);
   void ProgressMessage(const QTime &time,int line,const QString &trans,
 		       const QString &msg);
+  bool WriteTimedPad(const QString &filename,QString *error) const;
+  void CollectTimedPad(__RDRenderLogLine *line,int outputOffset,int duration);
+  bool render_timed_pad_enabled;
+  RDTimedPad render_timed_pad;
   QStringList render_warnings;
   bool render_abort;
   int render_total_passes;

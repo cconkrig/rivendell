@@ -55,6 +55,7 @@ class __RDCae_PlayChannel
 class RDCae : public QObject
 {
  Q_OBJECT
+  friend class RDLogPlayLoadGateTest;
  public:
   enum ClockSource {InternalClock=0,AesEbuClock=1,SpDiffClock=2,WordClock=4};
   enum ChannelMode {Normal=0,Swap=1,LeftOnly=2,RightOnly=3};
@@ -66,6 +67,7 @@ class RDCae : public QObject
   void enableMetering(QList<int> *cards);
   unsigned loadPlay(unsigned card,unsigned port,const QString &name);
   void unloadPlay(unsigned serial);
+  void cancelPlayLoad(unsigned serial);
   void positionPlay(unsigned serial,int pos);
   void play(unsigned serial,unsigned length,int speed,bool pitch);
   void stopPlay(unsigned serial);
@@ -92,10 +94,13 @@ class RDCae : public QObject
   unsigned playPosition(unsigned serial);
   void requestTimescale(int card);
   bool playPortStatus(int card,int port,unsigned except_serial=0) const;
+  static bool parseLoadPlayReply(const QString &cmd,unsigned *serial,
+				 bool *success);
 
  signals:
   void isConnected(bool state);
   void playLoaded(unsigned serial);
+  void playLoadFailed(unsigned serial);
   void playPositioned(unsigned serial,unsigned pos);
   void playing(unsigned serial);
   void playStopped(unsigned serial);

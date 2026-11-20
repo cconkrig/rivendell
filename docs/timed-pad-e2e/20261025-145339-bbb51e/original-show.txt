@@ -1,0 +1,7 @@
+00:00:00=PAD Test Artist 01;Opening - 330 Hz
+00:00:06=PAD Test Artist 02;Track 02 - 440 Hz
+00:00:20=PAD Test Artist 03;Long section - 550 Hz
+00:45:00=PAD Test Artist 04;Midpoint A - 660 Hz
+00:45:08=PAD Test Artist 05;Midpoint B - 770 Hz
+01:29:50=PAD Test Artist 06;Closing A - 880 Hz
+01:29:58=PAD Test Artist 07;Closing B - 990 Hz

@@ -30,6 +30,7 @@
 #include "rdrehash.h"
 #include "rdtrackereditdialog.h"
 #include "rdtrackerwidget.h"
+#include "rdvoicetracktransition.h"
 
 RDTrackerWidget::RDTrackerWidget(QString *import_path,QWidget *parent)
   : RDWidget(parent)
@@ -873,18 +874,9 @@ void RDTrackerWidget::postData()
     PushSegues();
     d_changed=true;
   }
-  int talk_end=d_loglines[2]->talkEndPoint();
-  if(talk_end<d_loglines[2]->startPoint()) {
-    talk_end=d_loglines[2]->startPoint();
-  }
-  int segue_start=d_loglines[1]->endPoint()-d_loglines[1]->startPoint()-
-    (talk_end-d_loglines[2]->startPoint());
-  if(segue_start<d_loglines[1]->startPoint()) {
-    segue_start=d_loglines[1]->startPoint()+10;
-  }
-  if(segue_start>d_loglines[1]->endPoint()) {
-    segue_start=d_loglines[1]->endPoint()-10;
-  }
+  int segue_start=RDVoiceTrackTransition::postSegueStartPoint(
+	 d_loglines[1]->startPoint(),d_loglines[1]->endPoint(),
+	 d_loglines[2]->startPoint(),d_loglines[2]->talkEndPoint());
   d_loglines[1]->setSegueStartPoint(segue_start,RDLogLine::LogPointer);
   d_loglines[1]->setSegueGain(0);
   d_loglines[1]->

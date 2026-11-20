@@ -23,6 +23,7 @@
 #include <rdapplication.h>
 #include <rddatedecode.h>
 #include <rdlog.h>
+#include <rdschedgeneration.h>
 #include <rdsvc.h>
 
 #include "logobject.h"
@@ -89,15 +90,20 @@ void LogObject::userData()
 		log->name().toUtf8().constData());
 	exit(RDApplication::ExitOutputProtected);
       }
+      RDSchedulerServiceLock scheduler_lock(svc->name(),&err_msg);
+      if(!scheduler_lock.isLocked()||
+         (!svc->bypassMode()&&!RDSchedGeneration::prepareService(svc->name(),&scheduler_lock,&err_msg))) {
+	fprintf(stderr,"rdlogmanager: log generation failed\n");
+	printf("%s\n",err_msg.toUtf8().constData());
+	exit(RDApplication::ExitLogGenFailed);
+      }
       SendNotification(RDNotification::DeleteAction,log->name());
-      log->removeTracks(rda->station(),rda->user(),rda->config());
-      srand(QTime::currentTime().msec());
       if(!svc->generateLog(start_date,
 			   RDDateDecode(svc->nameTemplate(),start_date,
 				   rda->station(),rda->config(),svc->name()),
-			   RDDateDecode(svc->nameTemplate(),start_date.addDays(1),
-				   rda->station(),rda->config(),svc->name()),
-			   &unused_report,rda->user(),&err_msg)) {
+		   RDDateDecode(svc->nameTemplate(),start_date.addDays(1),
+			   rda->station(),rda->config(),svc->name()),
+		   &unused_report,rda->user(),&err_msg,&scheduler_lock)) {
 	fprintf(stderr,"rdlogmanager: log generation failed\n");
 	printf("%s\n",err_msg.toUtf8().constData());
 	exit(RDApplication::ExitLogGenFailed);

@@ -31,6 +31,8 @@
 #include "rdstation.h"
 #include "rduser.h"
 
+class RDSchedulerServiceLock;
+
 class RDSvc : public QObject
 {
   Q_OBJECT
@@ -96,7 +98,7 @@ class RDSvc : public QObject
 	      const QString &track_str,bool resolve_implied_times) const;
   bool generateLog(const QDate &date,const QString &logname,
 		   const QString &nextname,QString *report,RDUser *user,
-		   QString *err_msg);
+		   QString *err_msg,RDSchedulerServiceLock *scheduler_lock=NULL);
   bool linkLog(RDSvc::ImportSource src,const QDate &date,
 	       const QString &logname,QString *report,RDUser *user,
 	       QString *err_msg);

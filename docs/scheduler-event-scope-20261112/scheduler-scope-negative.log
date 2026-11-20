@@ -1,0 +1,3 @@
+ISOLATION: private network and MariaDB; synthetic scheduler data
+scheduler_generation_test: assertion failed: separation uses the event category and complete code filter
+scope=0 report=

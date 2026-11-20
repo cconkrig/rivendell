@@ -1,0 +1,45 @@
+ISOLATION: loopback only; private MariaDB; synthetic carts
+play_deck_position_test: 26 checks, 0 failures
+RDLogPlay: unable to connect to rdpadd
+RDLogPlay: unable to connect to rdpadd
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+QIODevice::write (RDUnixSocket): device not open
+Recycled-deck full-song regression: six incident offsets passed
+timed_pad_test: 55 checks passed
+{"tests": [["play_deck_position_test", 0], ["rdlogplay_load_gate_test", 0], ["rdcae_protocol_test", 0], ["voicetrack_transition_test", 0], ["timed_pad_test", 0]], "fixture": "/tmp/rivendell-position-20261112/position-fixture-67d330b5", "live_system_access": false}

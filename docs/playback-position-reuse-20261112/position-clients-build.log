@@ -1,0 +1,303 @@
+make: Entering directory '/tmp/rivendell-position-20261112/rdairplay'
+  CXX      button_log.o
+  CXX      edit_event.o
+  CXX      hourselector.o
+  CXX      list_log.o
+  CXX      list_logs.o
+  CXX      local_macros.o
+  CXX      loglinebox.o
+button_log.cpp: In member function ‘void ButtonLog::UpdateButtons()’:
+button_log.cpp:720:18: warning: ‘this’ pointer is null [-Wnonnull]
+  719 |         log_start_button[i]->
+      |         ~~~~~~~~~~~~~~~~~~~~~
+  720 |           setMode(StartButton::Disabled,logline->cartType());
+      |           ~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from ../lib/rdairplay_conf.h:27,
+                 from ../lib/rdcoreapplication.h:30,
+                 from ../lib/rdapplication.h:24,
+                 from ../lib/rdfontengine.h:27,
+                 from ../lib/rdwidget.h:26,
+                 from button_log.h:24,
+                 from button_log.cpp:23:
+../lib/rdlog_line.h:139:16: note: in a call to non-static member function ‘RDCart::Type RDLogLine::cartType() const’
+  139 |   RDCart::Type cartType() const;
+      |                ^~~~~~~~
+  CXX      logtableview.o
+  CXX      messagewidget.o
+  CXX      mode_display.o
+  CXX      pie_counter.o
+loglinebox.cpp: In member function ‘virtual void LogLineBox::mouseMoveEvent(QMouseEvent*)’:
+loglinebox.cpp:838:50: warning: ‘const QPixmap* QLabel::pixmap() const’ is deprecated: Use the other overload which returns QPixmap by-value [-Wdeprecated-declarations]
+  838 |         drag->setPixmap(*(line_icon_label->pixmap()));
+      |                           ~~~~~~~~~~~~~~~~~~~~~~~^~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/QLabel:1,
+                 from ../lib/rdcae.h:24,
+                 from ../lib/rdsettings.h:26,
+                 from ../lib/rdwavedata.h:28,
+                 from ../lib/rdcart.h:26,
+                 from ../lib/rdcartdrag.h:31,
+                 from loglinebox.cpp:26:
+/usr/include/x86_64-linux-gnu/qt5/QtWidgets/qlabel.h:78:20: note: declared here
+   78 |     const QPixmap *pixmap() const; // ### Qt 7: Remove function
+      |                    ^~~~~~
+mode_display.cpp: In member function ‘void ModeDisplay::WriteMap()’:
+mode_display.cpp:104:25: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  103 |       p->drawText((sizeHint().width()-2-p->fontMetrics().
+      |                                         ~~~~~~~~~~~~~~~~~
+  104 |                    width(tr("Operating Mode")))/2,
+      |                    ~~~~~^~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtGui/qpainter.h:59,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtGui/QPainter:1,
+                 from mode_display.cpp:21:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:107:63: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  107 |       p->drawText((sizeHint().width()-2-p->fontMetrics().width(tr("LiveAssist")))/2,
+      |                                         ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:118:25: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  117 |       p->drawText((sizeHint().width()-2-p->fontMetrics().
+      |                                         ~~~~~~~~~~~~~~~~~
+  118 |                    width(tr("Operating Mode")))/2,
+      |                    ~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:121:63: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  121 |       p->drawText((sizeHint().width()-2-p->fontMetrics().width(tr("Automatic")))/2,
+      |                                         ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:132:25: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  131 |       p->drawText((sizeHint().width()-2-p->fontMetrics().
+      |                                         ~~~~~~~~~~~~~~~~~
+  132 |                    width(tr("Operating Mode")))/2,
+      |                    ~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:135:63: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  135 |       p->drawText((sizeHint().width()-2-p->fontMetrics().width(tr("Manual")))/2,
+      |                                         ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:152:25: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  151 |       p->drawText((sizeHint().width()-2-p->fontMetrics().
+      |                                         ~~~~~~~~~~~~~~~~~
+  152 |                    width(tr("Operating Mode")))/2,
+      |                    ~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:155:63: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  155 |       p->drawText((sizeHint().width()-2-p->fontMetrics().width(tr("LiveAssist")))/2,
+      |                                         ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:166:25: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  165 |       p->drawText((sizeHint().width()-2-p->fontMetrics().
+      |                                         ~~~~~~~~~~~~~~~~~
+  166 |                    width(tr("Operating Mode")))/2,
+      |                    ~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:169:63: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  169 |       p->drawText((sizeHint().width()-2-p->fontMetrics().width(tr("Automatic")))/2,
+      |                                         ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:180:25: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  179 |       p->drawText((sizeHint().width()-2-p->fontMetrics().
+      |                                         ~~~~~~~~~~~~~~~~~
+  180 |                    width(tr("Operating Mode")))/2,
+      |                    ~~~~~^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:183:63: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  183 |       p->drawText((sizeHint().width()-2-p->fontMetrics().width(tr("Manual")))/2,
+      |                                         ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+mode_display.cpp:195:58: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  195 |     p->drawText(sizeHint().width()-p->fontMetrics().width(str)-10,sizeHint().height()-2-5,str);
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~^~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+messagewidget.cpp: In member function ‘QFont MessageWidget::MessageFont(QString) const’:
+messagewidget.cpp:171:35: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  171 |     if(d_message_metrics[i]->width(str)<MESSAGE_WIDGET_WIDTH) {
+      |        ~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qwidget.h:50,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qframe.h:44,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/qlabel.h:44,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtWidgets/QLabel:1,
+                 from ../lib/rdcae.h:24,
+                 from ../lib/rdsettings.h:26,
+                 from ../lib/rdwavedata.h:28,
+                 from ../lib/rdcart.h:26,
+                 from ../lib/rdlog_line.h:29,
+                 from ../lib/rdairplay_conf.h:27,
+                 from ../lib/rdcoreapplication.h:30,
+                 from ../lib/rdapplication.h:24,
+                 from messagewidget.cpp:25:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+  CXX      post_counter.o
+  CXX      rdairplay.o
+  CXX      soundpanel.o
+  CXX      start_button.o
+  CXX      stop_counter.o
+  CXX      topstrip.o
+post_counter.cpp: In member function ‘void PostCounter::UpdateDisplay()’:
+post_counter.cpp:172:35: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  171 |   p->drawText((size().width()-2-p->
+      |                                 ~~~
+  172 |                fontMetrics().width(point))/2,32,point);
+      |                ~~~~~~~~~~~~~~~~~~~^~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtGui/qpainter.h:59,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtGui/QPainter:1,
+                 from post_counter.cpp:22:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+post_counter.cpp:175:35: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  174 |   p->drawText((size().width()-2-p->
+      |                                 ~~~
+  175 |                fontMetrics().width(state))/2,58,state);
+      |                ~~~~~~~~~~~~~~~~~~~^~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+start_button.cpp: In member function ‘virtual void StartButton::paintEvent(QPaintEvent*)’:
+start_button.cpp:181:42: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  181 |     p->drawText((w-p->fontMetrics().width(start_title))/2,
+      |                    ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtGui/qpainter.h:59,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtGui/QPainter:1,
+                 from start_button.cpp:21:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+start_button.cpp:185:44: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  185 |       p->drawText((w-p->fontMetrics().width(rda->timeString(start_time)))/2,40,
+      |                      ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+start_button.cpp:189:44: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  189 |       p->drawText((w-p->fontMetrics().width("--:--:--"))/2,
+      |                      ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+start_button.cpp:193:42: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  193 |     p->drawText((w-p->fontMetrics().width(start_port))/2,70,start_port);
+      |                    ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+stop_counter.cpp: In member function ‘void StopCounter::UpdateTime()’:
+stop_counter.cpp:126:61: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  126 |     p->drawText((sizeHint().width()-2-p->fontMetrics().width(stop_text))/2,32,
+      |                                       ~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtGui/qpainter.h:59,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtGui/QPainter:1,
+                 from stop_counter.cpp:22:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+stop_counter.cpp:140:63: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  140 |       p->drawText((sizeHint().width()-2-p->fontMetrics().width(text))/2,59,
+      |                                         ~~~~~~~~~~~~~~~~~~~~~~^~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+stop_counter.cpp:145:39: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  144 |       p->drawText((sizeHint().width()-2-p->
+      |                                         ~~~
+  145 |                    fontMetrics().width(tr("Stopped")))/2,59,
+      |                    ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+  CXX      voicetracker.o
+  CXX      wall_clock.o
+  CXX      moc_button_log.o
+  CXX      moc_edit_event.o
+  CXX      moc_hourselector.o
+wall_clock.cpp: In member function ‘void WallClock::tickClock()’:
+wall_clock.cpp:119:53: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  119 |   p.drawText((size().width()-2-p.fontMetrics().width(date))/2,22,date);
+      |                                ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtGui/qpainter.h:59,
+                 from /usr/include/x86_64-linux-gnu/qt5/QtGui/QPainter:1,
+                 from wall_clock.cpp:22:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+wall_clock.cpp:121:53: warning: ‘int QFontMetrics::width(const QString&, int) const’ is deprecated: Use QFontMetrics::horizontalAdvance [-Wdeprecated-declarations]
+  121 |   p.drawText((size().width()-2-p.fontMetrics().width(accum))/2,48,accum);
+      |                                ~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qfontmetrics.h:106:9: note: declared here
+  106 |     int width(const QString &, int len = -1) const;
+      |         ^~~~~
+rdairplay.cpp: In member function ‘virtual void MainWidget::wheelEvent(QWheelEvent*)’:
+rdairplay.cpp:1859:40: warning: ‘Qt::Orientation QWheelEvent::orientation() const’ is deprecated: Use angleDelta() [-Wdeprecated-declarations]
+ 1859 |   if((air_panel!=NULL)&&(e->orientation()==Qt::Vertical)) {
+      |                          ~~~~~~~~~~~~~~^~
+In file included from /usr/include/x86_64-linux-gnu/qt5/QtGui/QMouseEvent:1,
+                 from ../lib/rdemptycart.h:25,
+                 from rdairplay.h:24,
+                 from rdairplay.cpp:35:
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qevent.h:222:28: note: declared here
+  222 |     inline Qt::Orientation orientation() const { return qt4O; }
+      |                            ^~~~~~~~~~~
+rdairplay.cpp:1860:16: warning: ‘int QWheelEvent::delta() const’ is deprecated: Use angleDelta() [-Wdeprecated-declarations]
+ 1860 |     if(e->delta()>0) {
+      |        ~~~~~~~~^~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qevent.h:219:16: note: declared here
+  219 |     inline int delta() const  { return qt4D; }
+      |                ^~~~~
+rdairplay.cpp:1863:16: warning: ‘int QWheelEvent::delta() const’ is deprecated: Use angleDelta() [-Wdeprecated-declarations]
+ 1863 |     if(e->delta()<0) {
+      |        ~~~~~~~~^~
+/usr/include/x86_64-linux-gnu/qt5/QtGui/qevent.h:219:16: note: declared here
+  219 |     inline int delta() const  { return qt4D; }
+      |                ^~~~~
+  CXX      moc_list_log.o
+  CXX      moc_list_logs.o
+  CXX      moc_loglinebox.o
+  CXX      moc_logtableview.o
+  CXX      moc_mode_display.o
+  CXX      moc_pie_counter.o
+  CXX      moc_post_counter.o
+  CXX      moc_rdairplay.o
+  CXX      moc_soundpanel.o
+  CXX      moc_start_button.o
+  CXX      moc_stop_counter.o
+moc topstrip.h -o moc_topstrip.cpp
+  CXX      moc_voicetracker.o
+moc wall_clock.h -o moc_wall_clock.cpp
+  CXX      moc_topstrip.o
+  CXX      moc_wall_clock.o
+  CXXLD    rdairplay
+make: Leaving directory '/tmp/rivendell-position-20261112/rdairplay'
+make: Entering directory '/tmp/rivendell-position-20261112/rdvairplayd'
+  CXX      local_macros.o
+moc rdvairplayd.h -o moc_rdvairplayd.cpp
+  CXX      rdvairplayd.o
+  CXX      moc_rdvairplayd.o
+  CXXLD    rdvairplayd
+make: Leaving directory '/tmp/rivendell-position-20261112/rdvairplayd'

@@ -1,5 +1,29 @@
-rivendell (@VERSION@-1) unstable; urgency=medium
+rivendell (@VERSION@-6) unstable; urgency=high
 
-  * Beta release (see ChangeLog for details)
+  * Stop stale playback position updates when reusing an audio deck.
+  * Add timed PAD metadata and database schema 378.
+  * Scope scheduler separation to each clock event's category and codes.
+  * Include playback, scheduler, and timed PAD regression coverage.
 
- -- Fred Gleason <fredg@paravelsystems.com>  @DATESTAMP@
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
+rivendell (@VERSION@-5) unstable; urgency=high
+
+  * Derive companion-package dependencies from the actual binary version.
+  * Correct revision 4 dependency metadata; retain its Make Next playback fix.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
+rivendell (@VERSION@-4) unstable; urgency=high
+
+  * Restore automatic continuation through playable hard-timed Make Next events.
+  * Add regressions for outgoing finish/segue, grace wait, and voicetrack skips.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
+rivendell (@VERSION@-3) unstable; urgency=high
+
+  * Restore upstream Debian build rules and maintainer scripts.
+  * Include scheduler, playback and Ogg conversion corrections.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@

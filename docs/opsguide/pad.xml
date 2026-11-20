@@ -188,5 +188,36 @@
 	</para>
       </sect3>
     </sect2>
+    <sect2 xml:id="sect.pad.timed_pad">
+      <title>Timed PAD for Long Audio Cuts</title>
+      <para>
+        In RDLibrary, select a cut in the cart editor and choose
+        <userinput>Timed PAD</userinput>. Enable timed PAD and paste one
+        entry per line using <code>HH:MM:SS=Artist;Title</code>, or load a
+        UTF-8 text file. Times are offsets from the original audio file start.
+        Each entry remains active until the next entry or playback ends.
+        Before the first entry, or when disabled, normal cart/cut data is used.
+      </para>
+      <programlisting>00:00:00=Bob Dylan;Like a Rolling Stone
+00:06:13=Fleetwood Mac;Dreams</programlisting>
+      <para>
+        Times must increase and precede the audio end. Optional milliseconds
+        use <code>HH:MM:SS.mmm</code>. Use <code>\;</code> within a field for
+        a semicolon and <code>\\</code> for a literal backslash. A title is
+        required; artist may be empty.
+      </para>
+      <para>
+        Timed PAD applies to RDAirPlay log playback. It changes outgoing
+        artist/title data without altering cart labels or music reports.
+        Next-event PAD still describes the next log event. Song-specific
+        metadata that is not supplied by the list is cleared.
+      </para>
+      <para>
+        RDLogEdit's Render dialog offers <userinput>Generate timed PAD</userinput>.
+        File output also writes a matching <code>.txt</code> file; cart/cut output
+        saves the list with the destination cut. Times follow the rendered
+        audio, including segues and source-cut timed PAD entries.
+      </para>
+    </sect2>
 </sect1>
 </chapter>

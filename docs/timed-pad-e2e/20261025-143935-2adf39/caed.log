@@ -1,0 +1,27 @@
+caed: cae starting
+HPI_DriverOpen error: No such file or directory
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+ALSA lib confmisc.c:165:(snd_config_get_card) Cannot get card index for 0
+ALSA lib control.c:1570:(snd_ctl_open_noupdate) Invalid CTL lw32_0
+caed: no ALSA configuration found, ALSA support disabled
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+caed: connected to JACK server
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+caed: cae started
+caed: added connection 18 [::ffff:127.0.0.1:53882]
+caed: removed never authenticated connection 18 [::ffff:127.0.0.1:53882]
+caed: added connection 18 [::ffff:127.0.0.1:53888]
+caed: PASSED authentication: connection 18 [::ffff:127.0.0.1:53888]
+caed: added connection 20 [::ffff:127.0.0.1:53896]
+caed: PASSED authentication: connection 20 [::ffff:127.0.0.1:53896]
+caed: LoadPlayback  Card: 0  Stream: 0  Name: /tmp/rivendell-timed-pad-e2e-20261025-143935-2adf39/audio/810001_001.wav  Serial: 1
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 0  Serial: 1
+caed: Play - Card: 0  Stream: 0  Serial: 1  Length: 5400000  Speed: 100000  Pitch: 0
+caed: force unloading play context for connection [::ffff:127.0.0.1:53896]: Serial: 1  Card: 0  Stream: 0
+caed: removed connection 20 [::ffff:127.0.0.1:53896]
+caed: removed connection 18 [::ffff:127.0.0.1:53888]
+caed: cae exiting
+makeHandle(20,1) = 85899345921

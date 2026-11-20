@@ -1,0 +1,27 @@
+caed: cae starting
+HPI_DriverOpen error: No such file or directory
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+ALSA lib confmisc.c:165:(snd_config_get_card) Cannot get card index for 0
+ALSA lib control.c:1570:(snd_ctl_open_noupdate) Invalid CTL lw32_0
+caed: no ALSA configuration found, ALSA support disabled
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+caed: connected to JACK server
+caed: Found TwoLAME encoder library, MPEG L2 encoding supported
+caed: Found MAD decoder library, MPEG L2 decoding supported
+caed: cae started
+caed: added connection 19 [::ffff:127.0.0.1:45228]
+caed: PASSED authentication: connection 19 [::ffff:127.0.0.1:45228]
+caed: attempted to stop non-existent session, serial: 9900
+caed: attempted to unload non-existent session, serial:9900
+caed: LoadPlayback  Card: 0  Stream: 0  Name: /tmp/rivendell-position-20261112/position-fixture-4f023ebf/audio/810010_001.wav  Serial: 1
+caed: PlaybackPosition - Card: 0  Stream: 0  Pos: 548  Serial: 1
+caed: Play - Card: 0  Stream: 0  Serial: 1  Length: 241110  Speed: 100000  Pitch: 0
+caed: UnloadPlayback - Card: 0  Stream: 0  Serial: 1
+caed: jackLoadPlayback(/tmp/rivendell-position-20261112/position-fixture-4f023ebf/audio/810011_001.wav) openWave() failed to open file
+caed: unable to allocate stream for card 0
+caed: removed connection 19 [::ffff:127.0.0.1:45228]
+caed: cae exiting
+makeHandle(19,1) = 81604378625
+makeHandle(19,2) = 81604378626

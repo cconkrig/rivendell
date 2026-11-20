@@ -23,6 +23,7 @@
 
 #include <QDateTimeEdit>
 #include <QProgressDialog>
+#include <QCheckBox>
 
 #include <rdcut_dialog.h>
 #include <rddialog.h>
@@ -86,6 +87,8 @@ class RenderDialog : public RDDialog
   QPushButton *render_filename_button;
   QPushButton *render_render_button;
   QPushButton *render_cancel_button;
+  QCheckBox *render_timed_pad_box;
+  QLabel *render_timed_pad_hint;
   QString render_save_path;
   unsigned render_to_cartnum;
   int render_to_cutnum;

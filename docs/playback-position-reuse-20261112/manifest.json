@@ -1,0 +1,15 @@
+{
+  "build": "/tmp/rivendell-position-20261112",
+  "upstream_base": "3c83d2d45",
+  "production_changes": false,
+  "deployed": false,
+  "fixed_library_sha256": "88de7533c74d4efc8dd69d29f09d606efaa148e2036aae78a97542a58202cd95",
+  "source_sha256": {
+    "lib/rdplay_deck.cpp": "a4b3bab132f9378fc26c934a2455c571cb95583d6b7e4bed2e6b9623bf43da13",
+    "lib/rdplay_deck.h": "01b455dc0ab30e8796d2ae1bd12693655e19e67d166af26dfe6f0fad1d7cedbd",
+    "tests/play_deck_position_test.cpp": "1cd3641cfecc3b9014b2ccc1b006141271c2d3e49f944a584157019725f788c8",
+    "tests/play_deck_reuse_audio_test.cpp": "337f7272337b47b3780f5fb655a61a97f83af4b6a2368526c3149140a7a09f25",
+    "tests/rdlogplay_load_gate_test.cpp": "fefb330ac9609221cc4303ef4e399b4b05d272d7bdcb3aea39beffad029516f5",
+    "tests/run_play_deck_position.py": "4e2d953d74c6dab0380708998cd0ddd45677f988a708921961d5a1e667fd0e0d"
+  }
+}

@@ -1,0 +1,12 @@
+Downstream scheduler extension: RDX_9F3A2D71_SCHED_ROTATION
+
+FIELD NAME       TYPE               REMARKS
+-----------------------------------------------------------------------
+SERVICE_NAME     varchar(10)        Primary key; SERVICES.NAME collation
+FORMAT_VERSION   int unsigned      Not null; default 1
+STATE_JSON       longtext          Not null; JSON state format version 1
+
+One row per service stores pool membership, remaining members, and the last
+checkpointed scheduler sequence. Storage engine matches STACK_LINES.
+Created by downstream rddbmgr --modify; upstream VERSION.DB is unchanged.
+See ../scheduler-randomized-rotation.md for selection and recovery rules.

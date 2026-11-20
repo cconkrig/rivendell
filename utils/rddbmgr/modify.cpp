@@ -23,6 +23,7 @@
 #include <dbversion.h>
 #include <rddb.h>
 #include <rdescape_string.h>
+#include <rdschedrotationstore.h>
 
 #include "rddbmgr.h"
 
@@ -43,10 +44,19 @@ bool MainObject::Modify(QString *err_msg,int set_schema)
     return false;
   }
   if(set_schema>current_schema) {
-    return UpdateSchema(current_schema,set_schema,err_msg);
+    if(!UpdateSchema(current_schema,set_schema,err_msg)) {
+      return false;
+    }
+    if(set_schema==RD_VERSION_DATABASE) {
+      return RDSchedRotationStore::createTable(err_msg);
+    }
+    return true;
   }
   if(set_schema<current_schema) {
     return RevertSchema(current_schema,set_schema,err_msg);
+  }
+  if(current_schema==RD_VERSION_DATABASE) {
+    return RDSchedRotationStore::createTable(err_msg);
   }
   return true;
 }

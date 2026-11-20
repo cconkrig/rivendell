@@ -72,7 +72,10 @@ bool RDSchedCartList::removeIfCode(int itemnumber,const QString &test_code)
 
 bool RDSchedCartList::itemHasCode(int itemnumber,const QString &test_code)
 {
-  return list_schedcodes.at(itemnumber).contains(test_code);
+  for(int i=0;i<list_schedcodes.at(itemnumber).size();i++) {
+    if(list_schedcodes.at(itemnumber).at(i).trimmed().compare(test_code.trimmed(),Qt::CaseInsensitive)==0) return true;
+  }
+  return false;
 }
 
 
@@ -86,6 +89,78 @@ bool RDSchedCartList::itemHasCodes(int itemnumber,const QStringList &test_codes)
     }
   }
   return(matches==test_codes.size());
+}
+
+
+void RDSchedCartList::retainWithCodes(const QStringList &test_codes)
+{
+  QList<int> keep;
+  for(int i=0;i<list_cartnum.size();i++) if(itemHasCodes(i,test_codes)) keep.push_back(i);
+  retainIndices(keep);
+}
+
+
+void RDSchedCartList::removeWithCode(const QString &test_code)
+{
+  QList<int> keep;
+  for(int i=0;i<list_cartnum.size();i++) if(!itemHasCode(i,test_code)) keep.push_back(i);
+  retainIndices(keep);
+}
+
+
+void RDSchedCartList::removeWithArtists(const QStringList &artists)
+{
+  QSet<QString> values(artists.constBegin(),artists.constEnd());
+  QList<int> keep;
+  for(int i=0;i<list_cartnum.size();i++) if(!values.contains(list_artist.at(i))) keep.push_back(i);
+  retainIndices(keep);
+}
+
+
+void RDSchedCartList::removeWithTitles(const QStringList &titles)
+{
+  QSet<QString> values(titles.constBegin(),titles.constEnd());
+  QList<int> keep;
+  for(int i=0;i<list_cartnum.size();i++) if(!values.contains(list_title.at(i))) keep.push_back(i);
+  retainIndices(keep);
+}
+
+
+void RDSchedCartList::retainIndices(const QList<int> &indices)
+{
+  QList<unsigned> cartnum;
+  QList<int> cartlen;
+  QList<int> stackid;
+  QStringList artist;
+  QStringList title;
+  QList<QStringList> schedcodes;
+  for(int i=0;i<indices.size();i++) {
+    int index=indices.at(i);
+    cartnum.push_back(list_cartnum.at(index));
+    cartlen.push_back(list_cartlen.at(index));
+    stackid.push_back(list_stackid.at(index));
+    artist.push_back(list_artist.at(index));
+    title.push_back(list_title.at(index));
+    schedcodes.push_back(list_schedcodes.at(index));
+  }
+  list_cartnum=cartnum;
+  list_cartlen=cartlen;
+  list_stackid=stackid;
+  list_artist=artist;
+  list_title=title;
+  list_schedcodes=schedcodes;
+}
+
+
+QList<unsigned> RDSchedCartList::cartNumbers() const
+{
+  return list_cartnum;
+}
+
+
+int RDSchedCartList::itemIndex(unsigned cartnumber) const
+{
+  return list_cartnum.indexOf(cartnumber);
 }
 
 

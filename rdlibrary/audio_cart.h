@@ -59,6 +59,7 @@ class AudioCart : public RDWidget
 			    const QItemSelection &after);
   void ripCutData();
   void importCutData();
+  void timedPadData();
   
  signals:
   void cartDataChanged();
@@ -82,6 +83,7 @@ class AudioCart : public RDWidget
   QPushButton *edit_cut_button;
   QPushButton *import_cut_button;
   QPushButton *rip_cut_button;
+  QPushButton *timed_pad_button;
   bool rdcart_modification_allowed;
   bool rdcart_import_metadata;
   bool rdcart_profile_rip;

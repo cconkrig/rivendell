@@ -22,11 +22,16 @@ AM_CPPFLAGS = -Wall -I$(top_srcdir)/lib -I$(top_srcdir)/rdhpi -Wno-strict-aliasi
 LIBS = -L$(top_srcdir)/lib -L$(top_srcdir)/rdhpi
 MOC = @QT_MOC@
 
+TESTS = voicetrack_transition_test rdcae_protocol_test rdlogplay_load_gate_test scheduler_generation_test scheduler_rotation_test ogg_audio_regression_test.sh
+TESTS += timed_pad_test
+
 # The dependency for qt's Meta Object Compiler (moc)
 moc_%.cpp:	%.h
 	$(MOC) $< -o $@
 
-noinst_PROGRAMS = audio_convert_test\
+noinst_PROGRAMS = timed_pad_integration_test\
+                  timed_pad_test\
+                  audio_convert_test\
                   audio_export_test\
                   audio_import_test\
                   audio_metadata_test\
@@ -63,7 +68,21 @@ noinst_PROGRAMS = audio_convert_test\
                   wav_chunk_test\
                   wavefactory_test\
                   wavescene_test\
-                  wavewidget_test
+                  wavewidget_test\
+                  voicetrack_transition_test\
+                  voicetrack_audio_test\
+                  play_deck_position_test\
+                  play_deck_reuse_audio_test\
+                  rdcae_protocol_test\
+                  rdlogplay_load_gate_test\
+                  scheduler_generation_benchmark\
+                  scheduler_rotation_test\
+                  scheduler_generation_test
+
+dist_timed_pad_test_SOURCES = timed_pad_test.cpp ../lib/rdtimedpad.cpp
+timed_pad_test_LDADD = @QT5_LIBS@
+dist_timed_pad_integration_test_SOURCES = timed_pad_integration_test.cpp
+timed_pad_integration_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
 
 dist_audio_convert_test_SOURCES = audio_convert_test.cpp audio_convert_test.h
 audio_convert_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@ 
@@ -191,7 +210,51 @@ dist_wavewidget_test_SOURCES = wavewidget_test.cpp wavewidget_test.h
 nodist_wavewidget_test_SOURCES = moc_wavewidget_test.cpp
 wavewidget_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
 
+dist_voicetrack_transition_test_SOURCES = voicetrack_transition_test.cpp
+
+dist_voicetrack_audio_test_SOURCES = voicetrack_audio_test.cpp
+voicetrack_audio_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
+
+dist_rdcae_protocol_test_SOURCES = rdcae_protocol_test.cpp
+rdcae_protocol_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
+
+dist_rdlogplay_load_gate_test_SOURCES = rdlogplay_load_gate_test.cpp
+rdlogplay_load_gate_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
+
+dist_scheduler_generation_benchmark_SOURCES = scheduler_generation_benchmark.cpp
+scheduler_generation_benchmark_CPPFLAGS = $(AM_CPPFLAGS) -DRD_BENCHMARK_GENERATION_CONTEXT
+scheduler_generation_benchmark_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
+
+dist_scheduler_generation_test_SOURCES = scheduler_generation_test.cpp
+scheduler_generation_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
+
+dist_scheduler_rotation_test_SOURCES = scheduler_rotation_test.cpp ../lib/rdschedrotation.cpp
+scheduler_rotation_test_LDADD = @QT5_LIBS@
+
 EXTRA_DIST = rivendell_standard.txt\
+             run_play_deck_position.py\
+             timed_pad_editor_preview.cpp\
+             timed_pad_screens.cpp\
+             run_timed_pad_standalone.sh\
+             run_timed_pad_integration.py\
+             prepare_timed_pad_build.py\
+             prepare_timed_pad_e2e.py\
+             run_timed_pad_e2e.py\
+             run_regressions_in_e2e_namespace.py\
+             timed_pad_e2e.cpp\
+             timed_pad_capture.cpp\
+             timed_pad_file_dialog_test.cpp\
+             inspect_timed_pad_capture.py\
+             verify_timed_pad_pcm.py\
+             verify_timed_pad_metadata.py\
+             verify_timed_pad_audio_sync.py\
+             check_debian_package_set.py\
+             check_audio_features.sh\
+             ogg_audio_regression_test.py\
+             ogg_audio_regression_test.sh\
+             run_scheduler_generation_test.sh\
+             run_scheduler_scope_test.py\
+             run_voicetrack_audio_test.py\
              visualtraffic.txt
 
 CLEANFILES = *~\
@@ -203,3 +266,11 @@ MAINTAINERCLEANFILES = *~\
                        configure\
                        Makefile.in\
                        moc_*
+
+dist_play_deck_position_test_SOURCES = play_deck_position_test.cpp
+play_deck_position_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@\
+  @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
+
+dist_play_deck_reuse_audio_test_SOURCES = play_deck_reuse_audio_test.cpp
+play_deck_reuse_audio_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@\
+  @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
