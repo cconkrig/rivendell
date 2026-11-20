@@ -18,6 +18,7 @@ screens = pathlib.Path(sys.argv[2]).resolve()
 if not any(str(build).startswith(prefix) for prefix in (
         '/tmp/rivendell-timed-pad-', '/var/tmp/rivendell-fullpkg-')):
     raise SystemExit('Expected a disposable build directory.')
+screens.mkdir(parents=True, exist_ok=True)
 if '--inside' not in sys.argv:
     subprocess.run(['unshare', '--mount', '--propagation', 'private',
                     sys.executable, __file__, str(build), str(screens), '--inside'], check=True)

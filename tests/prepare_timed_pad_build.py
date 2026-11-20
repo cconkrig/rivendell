@@ -7,12 +7,13 @@ import sys
 
 source = pathlib.Path(__file__).resolve().parent.parent
 build = pathlib.Path(sys.argv[1]).resolve()
-if not str(build).startswith('/tmp/rivendell-timed-pad-'):
-    raise SystemExit('Use a disposable /tmp/rivendell-timed-pad-* build.')
+if not any(str(build).startswith(prefix) for prefix in (
+        '/tmp/rivendell-timed-pad-', '/var/tmp/rivendell-fullpkg-')):
+    raise SystemExit('Use a disposable timed PAD or full package build.')
 makefiles_changed=False
 for folder in ('lib', 'rdlibrary', 'rdlogedit', 'utils/rddbmgr', 'tests'):
     for src in (source / folder).iterdir():
-        if src.suffix in ('.cpp', '.h', '.am'):
+        if src.suffix in ('.cpp', '.h', '.am') and not src.name.startswith('moc_'):
             dest = build / folder / src.name
             data = src.read_bytes().replace(b'\r\n', b'\n')
             if not dest.exists() or dest.read_bytes() != data:

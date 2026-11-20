@@ -67,6 +67,8 @@ void RDTimedPadIntegrationTest::run()
   require(RDTimedPadStore::clear("012345_002",&error),"clear cut timed PAD");
   require(RDTimedPadStore::load("012345_002",&loaded,&enabled,&error) &&
           !enabled && loaded.isEmpty(),"cleared cut uses normal PAD");
+  require(RDTimedPadStore::load("012345_001",&loaded,&enabled,&error) &&
+          enabled && loaded==text,"source cut retains timed PAD");
 
   RDEventPlayer player(rda->ripc());
   RDLogPlay log(0,&player,false,NULL);
