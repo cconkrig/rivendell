@@ -15,7 +15,8 @@ import wave
 
 build = pathlib.Path(sys.argv[1]).resolve()
 screens = pathlib.Path(sys.argv[2]).resolve()
-if not str(build).startswith('/tmp/rivendell-timed-pad-'):
+if not any(str(build).startswith(prefix) for prefix in (
+        '/tmp/rivendell-timed-pad-', '/var/tmp/rivendell-fullpkg-')):
     raise SystemExit('Expected a disposable build directory.')
 if '--inside' not in sys.argv:
     subprocess.run(['unshare', '--mount', '--propagation', 'private',
