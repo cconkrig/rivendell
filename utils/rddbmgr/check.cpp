@@ -1161,7 +1161,7 @@ QStringList MainObject::GetCanonicalTables(int schema) const
     tables.push_back("CART_SCHED_CODES");
     if(schema>=377) {
       tables.push_back("RDX_9F3A2D71_SCHED_ROTATION");
-      tables.push_back("CYBERCOMP_SCHEMA");
+      tables.push_back("CYBERCOMP_VERSION");
       tables.push_back("CYBERCOMP_TIMED_PAD");
     }
     tables.push_back("CLIPBOARD");

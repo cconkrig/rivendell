@@ -75,37 +75,33 @@ def timed_columns():
                "COLUMN_NAME in ('CUT_NAME','TIMED_PAD',"
                "'TIMED_PAD_ENABLED')", True).stdout.strip()
 assert timed_columns() == '3'
-assert sql(f"select VERSION from `{database}`.CYBERCOMP_SCHEMA where "
-           "COMPONENT='timed_pad'", True).stdout.strip() == '1'
-assert sql(f"select VERSION from `{database}`.CYBERCOMP_SCHEMA where "
-           "COMPONENT='scheduler_rotation'", True).stdout.strip() == '1'
+assert sql(f'select DB from `{database}`.CYBERCOMP_VERSION',
+           True).stdout.strip() == '2'
+assert sql(f'select count(*) from `{database}`.CYBERCOMP_VERSION',
+           True).stdout.strip() == '1'
+assert sql("select count(*) from information_schema.TABLES where "
+           f"TABLE_SCHEMA='{database}' and TABLE_NAME='CYBERCOMP_SCHEMA'",
+           True).stdout.strip() == '0'
 assert sql("select count(*) from information_schema.COLUMNS where "
            f"TABLE_SCHEMA='{database}' and TABLE_NAME='CUTS' and "
            "COLUMN_NAME in ('TIMED_PAD','TIMED_PAD_ENABLED')",
            True).stdout.strip() == '0'
 original_carts = sql(f'select count(*) from `{database}`.CART', True).stdout
-sql(f"delete from `{database}`.CYBERCOMP_SCHEMA where "
-    "COMPONENT='scheduler_rotation'")
 manager('--modify', '--set-schema=377')
 assert sql(f'select DB from `{database}`.VERSION', True).stdout.strip() == '377'
 assert timed_columns() == '3'
-assert sql(f"select VERSION from `{database}`.CYBERCOMP_SCHEMA where "
-           "COMPONENT='scheduler_rotation'", True).stdout.strip() == '1'
+assert sql(f'select DB from `{database}`.CYBERCOMP_VERSION',
+           True).stdout.strip() == '2'
 assert original_carts == sql(f'select count(*) from `{database}`.CART', True).stdout
-sql(f"update `{database}`.CYBERCOMP_SCHEMA set VERSION=2 "
-    "where COMPONENT='timed_pad'")
+sql(f'update `{database}`.CYBERCOMP_VERSION set DB=1')
+manager('--modify')
+assert sql(f'select DB from `{database}`.CYBERCOMP_VERSION',
+           True).stdout.strip() == '2'
+sql(f'update `{database}`.CYBERCOMP_VERSION set DB=3')
 future = subprocess.run([str(build / 'utils/rddbmgr/rddbmgr'), '--modify'],
                         env=env, text=True, capture_output=True)
 assert future.returncode != 0 and 'unsupported CyberComp' in future.stderr
-sql(f"update `{database}`.CYBERCOMP_SCHEMA set VERSION=1 "
-    "where COMPONENT='timed_pad'")
-sql(f"update `{database}`.CYBERCOMP_SCHEMA set VERSION=2 "
-    "where COMPONENT='scheduler_rotation'")
-future = subprocess.run([str(build / 'utils/rddbmgr/rddbmgr'), '--modify'],
-                        env=env, text=True, capture_output=True)
-assert future.returncode != 0 and 'unsupported CyberComp scheduler_rotation' in future.stderr
-sql(f"update `{database}`.CYBERCOMP_SCHEMA set VERSION=1 "
-    "where COMPONENT='scheduler_rotation'")
+sql(f'update `{database}`.CYBERCOMP_VERSION set DB=2')
 print('Separate CyberComp migration and repeat modify passed', flush=True)
 sql(f"update `{database}`.STATIONS set HTTP_STATION='timed-pad-test',IPV4_ADDRESS='127.77.0.1' "
     "where NAME='timed-pad-test'")

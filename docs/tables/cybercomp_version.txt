@@ -1,0 +1,8 @@
+CyberComp database version: CYBERCOMP_VERSION
+
+FIELD NAME       TYPE               REMARKS
+---------------------------------------------------------------
+DB               int                Primary key; one row
+
+CyberComp migration 1 creates scheduler rotation state. Migration 2 adds
+timed PAD data. This value is independent of Rivendell's VERSION.DB.

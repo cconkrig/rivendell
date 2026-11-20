@@ -21,7 +21,7 @@
 ## Use automake to process this into a Makefile.in
 
 EXTRA_DIST = audio_cards.txt\
-             cybercomp_schema.txt\
+              cybercomp_version.txt\
              cybercomp_timed_pad.txt\
              rdx_9f3a2d71_sched_rotation.txt\
              audio_inputs.txt\

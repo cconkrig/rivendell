@@ -1,7 +1,7 @@
 The NEWS file for the Rivendell package.
 
 -------------------------------------------------------------------------------
-v4.5.0-cybercomp-7 -- 19 November 2026
+v4.5.0-cybercomp-6 -- 19 November 2026
 
 Changes:
    Recycled playback decks no longer carry stale song positions into the
@@ -11,8 +11,8 @@ Changes:
 Database Update:
    Rivendell's schema remains at 377. Before deploying, back up the station
    database. Run 'rddbmgr --modify' (as root) after upgrading to create the
-   separately versioned CyberComp scheduler and timed PAD tables. Both use
-   the generic CYBERCOMP_SCHEMA migration registry.
+   separately versioned CyberComp scheduler and timed PAD tables. The single
+   CYBERCOMP_VERSION.DB value tracks all CyberComp database migrations.
 
 -------------------------------------------------------------------------------
 v4.5.0 -- 26 August 2026

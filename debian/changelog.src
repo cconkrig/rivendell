@@ -1,14 +1,7 @@
-rivendell (@VERSION@-7) unstable; urgency=high
-
-  * Track scheduler rotation and timed PAD migrations in the generic
-    CyberComp schema registry, independent of upstream schema numbers.
-
- -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
-
 rivendell (@VERSION@-6) unstable; urgency=high
 
   * Stop stale playback position updates when reusing an audio deck.
-  * Add timed PAD metadata with separate CyberComp schema tracking.
+  * Add timed PAD metadata with one separate CyberComp schema version.
   * Scope scheduler separation to each clock event's category and codes.
   * Include playback, scheduler, and timed PAD regression coverage.
 

@@ -1,17 +1,16 @@
-# CyberComp database versions
+# CyberComp database version
 
-CyberComp database changes use `CYBERCOMP_SCHEMA` instead of Rivendell's
-`VERSION.DB`. The table has `COMPONENT` as its primary key and an unsigned
-`VERSION`. Fred's schema remains at 377 in this release, leaving his next
-upstream number available.
+Rivendell tracks Fred's schema in `VERSION.DB`. CyberComp tracks its own
+schema in `CYBERCOMP_VERSION.DB`. Each table has one row and one schema number.
+This release leaves Fred's version at 377 and sets CyberComp's version to 2.
 
-`rddbmgr --modify` creates and validates the registry and runs each component's
-migration. It currently records `scheduler_rotation` version 1 and `timed_pad`
-version 1. Repeating the command preserves the data. A component version newer
-than this build understands stops migration with an error. Future CyberComp
-database changes should add an idempotent component migration and record its
-version only after that migration succeeds.
+`rddbmgr --modify` applies CyberComp migrations in order. Migration 1 creates
+and validates scheduler rotation storage. Migration 2 creates and validates
+timed PAD storage. The command records each number only after its migration
+succeeds. Running it again validates the tables without changing their data.
+Future CyberComp database changes take the next CyberComp number; they do not
+consume Fred's next upstream schema number.
 
-The scheduler rotation table also has a per-service `FORMAT_VERSION`. That
-describes its JSON state format; `CYBERCOMP_SCHEMA.VERSION` tracks the database
-migration. Backups must include the registry and both CyberComp data tables.
+The scheduler rotation table also has a per-service `FORMAT_VERSION` for its
+JSON payload. That field is separate from both database schema numbers.
+Backups must include `CYBERCOMP_VERSION` and both CyberComp data tables.
