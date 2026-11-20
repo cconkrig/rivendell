@@ -1150,7 +1150,6 @@ QStringList MainObject::GetCanonicalTables(int schema) const
   case 375:   // v4.3.x
   case 376:   // v4.4.x
   case 377:   // v4.5.x
-  case 378:   // Timed PAD
     tables.push_back("AUDIO_CARDS");
     tables.push_back("AUDIO_INPUTS");
     tables.push_back("AUDIO_OUTPUTS");
@@ -1162,6 +1161,8 @@ QStringList MainObject::GetCanonicalTables(int schema) const
     tables.push_back("CART_SCHED_CODES");
     if(schema>=377) {
       tables.push_back("RDX_9F3A2D71_SCHED_ROTATION");
+      tables.push_back("CYBERCOMP_SCHEMA");
+      tables.push_back("CYBERCOMP_TIMED_PAD");
     }
     tables.push_back("CLIPBOARD");
     tables.push_back("CLOCKS");

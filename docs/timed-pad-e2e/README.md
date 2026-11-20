@@ -1,5 +1,9 @@
 # Timed PAD end-to-end qualification — 2026-10-25
 
+This evidence predates the separate CyberComp table migration. Audio and PAD
+behavior were verified with the former CUTS-column storage; rerun the current
+integration tests for the new storage layout before deployment.
+
 **Result: PASS.** Passing run: `20261025-145339-bbb51e`.
 
 The test used a generated 90-minute, 48 kHz, mono PCM16 show with seven

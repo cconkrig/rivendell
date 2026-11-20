@@ -1,0 +1,9 @@
+CyberComp extension schema versions: CYBERCOMP_SCHEMA
+
+FIELD NAME       TYPE               REMARKS
+---------------------------------------------------------------
+COMPONENT        varchar(32)        Primary key; extension name
+VERSION          int unsigned       Independent extension version
+
+The timed_pad component is version 1. This table is maintained by
+rddbmgr --modify without changing Rivendell's VERSION.DB value.

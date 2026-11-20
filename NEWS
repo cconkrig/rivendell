@@ -9,9 +9,9 @@ Changes:
    are included with their regression coverage.
 
 Database Update:
-   This build uses schema version 378. Before deploying, back up the station
-   database. Run 'rddbmgr --modify' (as root) after upgrading to add the
-   timed PAD cut fields.
+   Rivendell's schema remains at 377. Before deploying, back up the station
+   database. Run 'rddbmgr --modify' (as root) after upgrading to create the
+   separately versioned CyberComp timed PAD tables.
 
 -------------------------------------------------------------------------------
 v4.5.0 -- 26 August 2026

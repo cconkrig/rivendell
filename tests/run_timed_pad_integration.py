@@ -65,21 +65,33 @@ sql(f'create database `{database}`')
 sql(f"create user '{login}'@'localhost' identified by '{password}'")
 sql(f"grant all on `{database}`.* to '{login}'@'localhost'")
 manager('--create', '--station-name=timed-pad-test')
-assert sql(f'select DB from `{database}`.VERSION', True).stdout.strip() == '378'
+assert sql(f'select DB from `{database}`.VERSION', True).stdout.strip() == '377'
 def timed_columns():
     return sql("select count(*) from information_schema.COLUMNS where "
-               f"TABLE_SCHEMA='{database}' and TABLE_NAME='CUTS' and "
-               "COLUMN_NAME in ('TIMED_PAD','TIMED_PAD_ENABLED')", True).stdout.strip()
-assert timed_columns() == '2'
+               f"TABLE_SCHEMA='{database}' and "
+               "TABLE_NAME='CYBERCOMP_TIMED_PAD' and "
+               "COLUMN_NAME in ('CUT_NAME','TIMED_PAD',"
+               "'TIMED_PAD_ENABLED')", True).stdout.strip()
+assert timed_columns() == '3'
+assert sql(f"select VERSION from `{database}`.CYBERCOMP_SCHEMA where "
+           "COMPONENT='timed_pad'", True).stdout.strip() == '1'
+assert sql("select count(*) from information_schema.COLUMNS where "
+           f"TABLE_SCHEMA='{database}' and TABLE_NAME='CUTS' and "
+           "COLUMN_NAME in ('TIMED_PAD','TIMED_PAD_ENABLED')",
+           True).stdout.strip() == '0'
 original_carts = sql(f'select count(*) from `{database}`.CART', True).stdout
 manager('--modify', '--set-schema=377')
 assert sql(f'select DB from `{database}`.VERSION', True).stdout.strip() == '377'
-assert timed_columns() == '0'
-manager('--modify', '--set-schema=378')
-assert sql(f'select DB from `{database}`.VERSION', True).stdout.strip() == '378'
-assert timed_columns() == '2'
+assert timed_columns() == '3'
 assert original_carts == sql(f'select count(*) from `{database}`.CART', True).stdout
-print('Schema create, revert to 377, and upgrade to 378 passed', flush=True)
+sql(f"update `{database}`.CYBERCOMP_SCHEMA set VERSION=2 "
+    "where COMPONENT='timed_pad'")
+future = subprocess.run([str(build / 'utils/rddbmgr/rddbmgr'), '--modify'],
+                        env=env, text=True, capture_output=True)
+assert future.returncode != 0 and 'unsupported CyberComp' in future.stderr
+sql(f"update `{database}`.CYBERCOMP_SCHEMA set VERSION=1 "
+    "where COMPONENT='timed_pad'")
+print('Separate CyberComp migration and repeat modify passed', flush=True)
 sql(f"update `{database}`.STATIONS set HTTP_STATION='timed-pad-test',IPV4_ADDRESS='127.77.0.1' "
     "where NAME='timed-pad-test'")
 sql(f"insert ignore into `{database}`.GROUPS (NAME,DESCRIPTION,ENABLE_NOW_NEXT,DEFAULT_CUT_LIFE) "

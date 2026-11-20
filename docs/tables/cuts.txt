@@ -7,8 +7,6 @@ more than one cut, as in the case of rotators).
 FIELD NAME           TYPE              REMARKS
 ---------------------------------------------------------------
 CUT_NAME             varchar(12)       * Primary key, Base name of WAV file
-TIMED_PAD            mediumtext        UTF-8 HH:MM:SS[.mmm]=Artist;Title lines
-TIMED_PAD_ENABLED    enum('N','Y')      Default N; metadata follows file offsets
 CART_NUMBER          int(10) unsigned  Parent Cart Entry, Indexed
 EVERGREEN            enum('N','Y')
 DESCRIPTION          varchar(64)       Indexed

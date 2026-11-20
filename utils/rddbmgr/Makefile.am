@@ -30,6 +30,7 @@ sbin_PROGRAMS = rddbmgr
 dist_rddbmgr_SOURCES = analyze.cpp\
                        check.cpp\
                        create.cpp\
+                       cybercomp.cpp\
                        modify.cpp\
                        printstatus.cpp\
                        rddbmgr.cpp rddbmgr.h\

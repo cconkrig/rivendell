@@ -1,0 +1,10 @@
+CyberComp cut metadata: CYBERCOMP_TIMED_PAD
+
+FIELD NAME           TYPE              REMARKS
+---------------------------------------------------------------
+CUT_NAME             char(12)          Primary key; CUTS.CUT_NAME
+TIMED_PAD            mediumtext        HH:MM:SS[.mmm]=Artist;Title lines
+TIMED_PAD_ENABLED    enum('N','Y')      Default N
+
+Rows are optional. A missing row means the cut uses normal cart/cut PAD.
+Rivendell's CUTS table and VERSION.DB are unchanged by this extension.

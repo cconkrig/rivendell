@@ -1,7 +1,7 @@
 rivendell (@VERSION@-6) unstable; urgency=high
 
   * Stop stale playback position updates when reusing an audio deck.
-  * Add timed PAD metadata and database schema 378.
+  * Add timed PAD metadata with separate CyberComp schema tracking.
   * Scope scheduler separation to each clock event's category and codes.
   * Include playback, scheduler, and timed PAD regression coverage.
 

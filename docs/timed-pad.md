@@ -1,9 +1,12 @@
 # Timed PAD
 
-This feature is on `feature/timed-pad`. It requires database schema 378.
-It is not deployed by building the branch. Upgrade the database only as part
-of a coordinated installation: older Rivendell binaries expect schema 377.
-Reverting to schema 377 removes the saved timed PAD lists.
+This feature uses CyberComp tables independent of Rivendell's schema number.
+Rivendell remains at schema 377. Run `sudo rddbmgr --modify` before starting
+the updated applications; it creates `CYBERCOMP_SCHEMA` (timed_pad version 1)
+and `CYBERCOMP_TIMED_PAD`. The command is idempotent. Back up the database
+before deployment. Future upstream schema migrations can advance VERSION.DB
+without consuming the CyberComp version number. Older upstream binaries ignore
+the CyberComp tables and leave saved timed PAD lists in place.
 
 ## Editing a show
 
@@ -76,9 +79,9 @@ built with Qt 5.15.13 on Ubuntu 24.04 under WSL. Validation on 2026-10-25:
   socketpairs. These exercise persistence, same-cart updates, duplicate
   suppression, backward movement, resume, stop/restart, start markers, time
   scaling, fading decks, midnight rollover, companion output, and write errors.
-* Actual schema creation at 378, downgrade to 377, and upgrade to 378 passed.
-  Migration checks verify timed columns are added/removed and existing cart
-  counts are preserved. The disposable database and account are removed.
+* The original schema 378 migration was tested in October. It has been
+  replaced by the separate CyberComp migration described above; see the
+  current integration test results before deployment.
 * The real renderer produced a 4.5-second PCM WAV from two loopback HTTP audio
   fixtures. PCM samples confirm the second item begins at 1.5 seconds, matching
   the companion file. The file also includes a nested timed cue at 1 second.

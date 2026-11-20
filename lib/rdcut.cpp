@@ -33,6 +33,7 @@
 #include "rdescape_string.h"
 #include "rdgroup.h"
 #include "rdtextvalidator.h"
+#include "rdtimedpadstore.h"
 #include "rdtrimaudio.h"
 #include "rdwavefile.h"
 #include "rdweb.h"
@@ -922,9 +923,7 @@ bool RDCut::copyTo(RDStation *station,RDUser *user,
     "`WED`,"+                // 40
     "`THU`,"+                // 41
     "`FRI`,"+                // 42
-    "`SAT`,"+                // 43
-    "`TIMED_PAD`,"+          // 44
-    "`TIMED_PAD_ENABLED` "+  // 45
+    "`SAT` "+               // 43
     "from `CUTS` where "+
     "`CUT_NAME`='"+RDEscapeString(cut_name)+"'";
   q=new RDSqlQuery(sql);
@@ -979,9 +978,7 @@ bool RDCut::copyTo(RDStation *station,RDUser *user,
       "`WED`='"+q->value(40).toString()+"',"+
       "`THU`='"+q->value(41).toString()+"',"+
       "`FRI`='"+q->value(42).toString()+"',"+
-      "`SAT`='"+q->value(43).toString()+"',"+
-      "`TIMED_PAD`='"+RDEscapeString(q->value(44).toString())+"',"+
-      "`TIMED_PAD_ENABLED`='"+q->value(45).toString()+"' "+
+      "`SAT`='"+q->value(43).toString()+"' "+
       "where `CUT_NAME`='"+RDEscapeString(cutname)+"'";
   }
   delete q;
@@ -1013,6 +1010,11 @@ bool RDCut::copyTo(RDStation *station,RDUser *user,
   conv->setDestinationCutNumber(RDCut::cutNumber(cutname));
   ret=conv->runCopy(user->name(),user->password())==RDCopyAudio::ErrorOk;
   delete conv;
+
+  if(ret) {
+    QString error;
+    ret=RDTimedPadStore::copy(cut_name,cutname,&error);
+  }
 
   return ret;
 }
@@ -1330,7 +1332,6 @@ bool RDCut::checkInRecording(const QString &station_name,
 
   sql=QString("update `CUTS` set ")+
     "`START_POINT`=0,"+
-    "`TIMED_PAD`=null,`TIMED_PAD_ENABLED`='N',"+
     QString::asprintf("`END_POINT`=%d,",msecs)+
     "`FADEUP_POINT`=-1,"+
     "`FADEDOWN_POINT`=-1,"+
@@ -1356,7 +1357,8 @@ bool RDCut::checkInRecording(const QString &station_name,
     "where `CUT_NAME`='"+cut_name+"'";
   q=new RDSqlQuery(sql);
   delete q;
-  return true;
+  QString error;
+  return RDTimedPadStore::clear(cut_name,&error);
 }
 
 

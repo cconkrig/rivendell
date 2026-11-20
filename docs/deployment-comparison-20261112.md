@@ -1,5 +1,9 @@
 # Checkout versus deployed 4.5.0-cybercomp-5 — November 12, 2026
 
+Historical snapshot: the later CyberComp table migration replaces the schema
+378 implementation described below. The deployed revision-5 comparison remains
+valid for its November 12 date.
+
 This is the comparison snapshot from before the subsequent local event-filter
 correction. The scheduler's later local changes are documented in
 [scheduler-event-scope-20261112.md](scheduler-event-scope-20261112.md).

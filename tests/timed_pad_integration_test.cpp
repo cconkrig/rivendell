@@ -57,6 +57,16 @@ void RDTimedPadIntegrationTest::run()
           "disabled list retained");
   require(RDTimedPadStore::save("012345_001",text,true,&error),"re-enable list");
   require(!RDTimedPadStore::save("999999_999",text,true,&error),"missing cut rejected");
+  require(RDCut::create(12345,2),"create copy destination cut");
+  require(RDSqlQuery::apply("update `CUTS` set `LENGTH`=1200000 "
+    "where `CUT_NAME`='012345_002'",&error),"copy destination length");
+  require(RDTimedPadStore::copy("012345_001","012345_002",&error),
+          "copy timed PAD between cuts");
+  require(RDTimedPadStore::load("012345_002",&loaded,&enabled,&error) &&
+          enabled && loaded==text,"copied cut retains timed PAD");
+  require(RDTimedPadStore::clear("012345_002",&error),"clear cut timed PAD");
+  require(RDTimedPadStore::load("012345_002",&loaded,&enabled,&error) &&
+          !enabled && loaded.isEmpty(),"cleared cut uses normal PAD");
 
   RDEventPlayer player(rda->ripc());
   RDLogPlay log(0,&player,false,NULL);

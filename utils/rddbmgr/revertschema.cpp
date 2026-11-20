@@ -40,12 +40,6 @@ bool MainObject::RevertSchema(int cur_schema,int set_schema,QString *err_msg)
 
   // NEW SCHEMA REVERSIONS GO HERE...
 
-  if((cur_schema==378)&&(set_schema<cur_schema)) {
-    DropColumn("CUTS","TIMED_PAD");
-    DropColumn("CUTS","TIMED_PAD_ENABLED");
-    WriteSchemaVersion(--cur_schema);
-  }
-
   //
   // Revert 377
   //

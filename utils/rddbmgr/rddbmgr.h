@@ -151,6 +151,7 @@ class MainObject : public QObject
   bool PrintStatus(QString *err_msg) const;
 
   void WriteSchemaVersion(int ver);
+  bool MigrateCyberComp(QString *err_msg);
   bool TableExists(const QString &tbl_name) const;
   bool DropTable(const QString &tbl_name,QString *err_msg=NULL) const;
   bool ColumnExists(const QString &tbl_name,const QString &col_name) const;

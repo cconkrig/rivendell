@@ -39,6 +39,7 @@
 #include <rdgroup.h>
 #include <rdmacro_event.h>
 #include <rdstation.h>
+#include <rdtimedpadstore.h>
 #include <rdsystem.h>
 #include <rdtextvalidator.h>
 #include <rdxport_interface.h>
@@ -1391,6 +1392,10 @@ bool RDCart::removeCut(RDStation *station,RDUser *user,const QString &cutname,
   if(!RDCart::removeCutAudio(station,user,cart_number,cutname,config)) {
     return false;
   }
+  QString pad_error;
+  if(!RDTimedPadStore::clear(cutname,&pad_error)) {
+    return false;
+  }
   sql=QString("delete from `REPL_CUT_STATE` where ")+
     "`CUT_NAME`='"+RDEscapeString(cutname)+"'";
   RDSqlQuery::apply(sql);
@@ -1765,6 +1770,11 @@ bool RDCart::removeCart(unsigned cart_num,RDStation *station,RDUser *user,
   while(q->next()) {
     if(!RDCart::removeCutAudio(station,user,cart_num,q->value(0).toString(),
 			       config)) {
+      delete q;
+      return false;
+    }
+    QString pad_error;
+    if(!RDTimedPadStore::clear(q->value(0).toString(),&pad_error)) {
       delete q;
       return false;
     }
