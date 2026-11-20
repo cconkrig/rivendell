@@ -25,7 +25,7 @@
 #
 DATESTAMP=`date +%a,\ %d\ %b\ %Y\ %T\ %z`
 if test -f /usr/include/asihpi/hpi.h ; then
-    HPKLINUX_DEP="\,hpklinux-dev"
+    HPKLINUX_DEP="\,libhpi-dev"
 fi
 sed s/@VERSION@/`cat versions/PACKAGE_VERSION`/ < debian/control.src > debian/control
 sed s/@HPKLINUX_DEP@/$HPKLINUX_DEP/ <debian/control.src > debian/control.src2
