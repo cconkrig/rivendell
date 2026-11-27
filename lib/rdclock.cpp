@@ -267,7 +267,7 @@ bool RDClock::validate(const QTime &start_time,int length,int except_line)
 
 bool RDClock::generateLog(int hour,const QString &logname,
 			  const QString &svc_name,QString *errors,
-			  RDSchedGeneration *generation)
+			  RDSchedGeneration *generation,const QDate &airdate)
 {
   QString sql;
   RDSqlQuery *q;
@@ -297,7 +297,8 @@ bool RDClock::generateLog(int hour,const QString &logname,
     eventline.setStartTime(QTime(0,0,0).addMSecs(q->value(1).toInt()).
 			   addSecs(3600*hour));
     eventline.setLength(q->value(2).toInt());
-    if(!eventline.generateLog(logname,svc_name,clock_name,errors,generation)) {
+    if(!eventline.generateLog(logname,svc_name,clock_name,errors,generation,
+                              airdate)) {
       delete q;
       return false;
     }

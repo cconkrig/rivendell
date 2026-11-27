@@ -52,7 +52,8 @@ class RDClock
    void remove(int line);
    bool validate(const QTime &start_time,int length,int except_line=-1);
    bool generateLog(int hour,const QString &logname,const QString &svc_name,
-		    QString *errors,RDSchedGeneration *generation=NULL);
+		    QString *errors,RDSchedGeneration *generation=NULL,
+                    const QDate &airdate=QDate());
 
  protected:
   virtual int preInsert(const QString &event_name,const QTime &time) const;

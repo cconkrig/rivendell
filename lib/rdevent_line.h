@@ -32,6 +32,7 @@
 class __RDEventLine_GeneratorState
 {
  public:
+  QDate airdate;
   QTime start_time;
   int length;
   int count;
@@ -95,7 +96,8 @@ class RDEventLine
   bool save(RDConfig *config);
   bool generateLog(const QString &logname,const QString &svcname,
 		   const QString &clockname,QString *report,
-		   RDSchedGeneration *generation=NULL);
+		   RDSchedGeneration *generation=NULL,
+                   const QDate &airdate=QDate());
   void linkLog(RDLogModel *e,RDLog *log,const QString &svcname,
 	       RDLogLine *link_logline,const QString &track_str,
 	       const QString &label_cart,const QString &track_cart,

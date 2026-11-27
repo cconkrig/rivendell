@@ -1030,7 +1030,8 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
 	    delete log_lock;
 	    return false;
 	  }
-	  if(!clock.generateLog(i,logname,svc_name,report,generation.get())) {
+	  if(!clock.generateLog(i,logname,svc_name,report,
+                                generation.get(),date)) {
 	    if(err_msg->isEmpty()) {
 	      *err_msg=tr("Scheduler generation failed; see the generation report for details.");
 	    }

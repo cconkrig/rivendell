@@ -25228,3 +25228,7 @@
 	* Updated cut copying, recording resets and removal for the new store.
 	* Assigned scheduler rotation and timed PAD migrations to the single
 	  CYBERCOMP_VERSION.DB sequence, separate from upstream VERSION.DB.
+
+2026-11-26
+	* Checked cut dates, weekdays, dayparts and recorded length before
+	  selecting carts for a generated log.

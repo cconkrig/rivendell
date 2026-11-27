@@ -464,13 +464,14 @@ bool RDEventLine::save(RDConfig *config)
 
 bool RDEventLine::generateLog(const QString &logname,const QString &svcname,
 			      const QString &clockname,QString *report,
-			      RDSchedGeneration *generation)
+			      RDSchedGeneration *generation,const QDate &airdate)
 {
   QString sql;
   RDSqlQuery *q;
   QTime fill_start_time;
   QString import_table;
   __RDEventLine_GeneratorState *state=new __RDEventLine_GeneratorState();
+  state->airdate=airdate;
   state->start_time=event_start_time;
   state->length=0;
   state->count=0;
@@ -1121,7 +1122,38 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     delete local_lock;
     return false;
   }
+  QSet<unsigned> playable;
+  if(state->airdate.isValid()) {
+    const QString time=state->start_time.toString("hh:mm:ss");
+    const QString stamp=state->airdate.toString("yyyy-MM-dd")+" "+time;
+    const QString sql=QString("select distinct C.NUMBER from CART C ")+
+      "left join CUTS U on U.CART_NUMBER=C.NUMBER "+
+      "where C.GROUP_NAME='"+RDEscapeString(schedGroup())+"' and ("+
+      QString::asprintf("C.TYPE<>%d or (",RDCart::Audio)+
+      "U.LENGTH>0 and U."+RDDowCode(state->airdate.dayOfWeek())+"='Y' and "+
+      "(U.START_DATETIME is null or U.START_DATETIME<='"+stamp+"') and "+
+      "(U.END_DATETIME is null or U.END_DATETIME>='"+stamp+"') and "+
+      "(U.START_DAYPART is null or U.START_DAYPART<='"+time+"') and "+
+      "(U.END_DAYPART is null or U.END_DAYPART>='"+time+"')))";
+    RDSqlQuery query(sql,false);
+    if(!query.isActive()) {
+      *report+=rda->timeString(state->start_time)+" "+
+        QObject::tr("Scheduler cut eligibility check failed: ")+
+        query.lastError().text()+"\n";
+      delete schedCL;
+      delete local_generation;
+      delete local_lock;
+      return false;
+    }
+    while(query.next()) {
+      playable.insert(query.value(0).toUInt());
+    }
+  }
+
   for(int i=0;i<carts.size();i++) {
+    if(state->airdate.isValid()&&!playable.contains(carts.at(i).number)) {
+      continue;
+    }
     schedCL->insertItem(carts.at(i).number,0,0,carts.at(i).artist,
                         carts.at(i).title,carts.at(i).codes);
   }
