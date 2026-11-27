@@ -25232,3 +25232,4 @@
 2026-11-26
 	* Checked cut dates, weekdays, dayparts and recorded length before
 	  selecting carts for a generated log.
+	* Added a calendar dropdown to the Log Generation date field.

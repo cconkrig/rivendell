@@ -41,7 +41,6 @@ class GenerateLog : public RDDialog
  private slots:
   void serviceActivatedData(int index);
   void dateChangedData(const QDate &date);
-  void selectDateData();
   void createData();
   void musicData();
   void trafficData();
@@ -58,7 +57,6 @@ class GenerateLog : public RDDialog
   QComboBox *gen_service_box;
   QLabel *gen_date_label;
   RDDateEdit *gen_date_edit;
-  QPushButton *gen_select_button;
   QLabel *gen_import_label;
   QLabel *gen_available_label;
   QLabel *gen_merged_label;

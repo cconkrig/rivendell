@@ -21,7 +21,6 @@
 #include <QMessageBox>
 
 #include <rddatedecode.h>
-#include <rddatedialog.h>
 #include <rdlog.h>
 #include <rdschedgeneration.h>
 #include <rdsvc.h>
@@ -91,6 +90,7 @@ GenerateLog::GenerateLog(QWidget *parent,int cmd_switch,QString *cmd_service,
   // Date
   //
   gen_date_edit=new RDDateEdit(this);
+  gen_date_edit->setCalendarPopup(true);
   gen_date_label=new QLabel(tr("Date:"),this);
   gen_date_label->setFont(labelFont());
   gen_date_label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
@@ -101,14 +101,6 @@ GenerateLog::GenerateLog(QWidget *parent,int cmd_switch,QString *cmd_service,
 
   connect(gen_date_edit,SIGNAL(dateChanged(const QDate &)),
 	  this,SLOT(dateChangedData(const QDate &)));
-
-  //
-  // Date Select Button
-  //
-  gen_select_button=new QPushButton(this);
-  gen_select_button->setFont(subButtonFont());
-  gen_select_button->setText(tr("Select"));
-  connect(gen_select_button,SIGNAL(clicked()),this,SLOT(selectDateData()));
 
   //
   //  Create Log Button
@@ -235,23 +227,6 @@ void GenerateLog::serviceActivatedData(int index)
 
 void GenerateLog::dateChangedData(const QDate &date)
 {
-  UpdateControls();
-}
-
-
-void GenerateLog::selectDateData()
-{
-  QDate date=gen_date_edit->date();
-  QDate current_date=QDate::currentDate();
-
-  RDDateDialog *datedialog=
-    new RDDateDialog(current_date.year(),current_date.year()+1,this);
-  if(datedialog->exec(&date)<0) {
-    delete datedialog;
-    return;
-  }
-  gen_date_edit->setDate(date);
-  delete datedialog;
   UpdateControls();
 }
 
@@ -571,9 +546,8 @@ void GenerateLog::resizeEvent(QResizeEvent *e)
 {
   gen_service_box->setGeometry(70,10,sizeHint().width()-80,20);
   gen_service_label->setGeometry(10,10,55,20);
-  gen_date_edit->setGeometry(70,38,100,20);
+  gen_date_edit->setGeometry(70,38,140,20);
   gen_date_label->setGeometry(10,38,55,20);
-  gen_select_button->setGeometry(180,33,50,30);
   gen_create_button->setGeometry(10,70,sizeHint().width()-20,30);
   gen_music_button->setGeometry(10,130,100,30);
   gen_traffic_button->setGeometry(10,170,100,30);
@@ -593,7 +567,6 @@ void GenerateLog::UpdateControls()
 {
   gen_date_label->setDisabled(gen_service_box->currentIndex()==0);
   gen_date_edit->setDisabled(gen_service_box->currentIndex()==0);
-  gen_select_button->setDisabled(gen_service_box->currentIndex()==0);
   gen_create_button->setDisabled(gen_service_box->currentIndex()==0);
   gen_import_label->setDisabled(gen_service_box->currentIndex()==0);
   gen_available_label->setDisabled(gen_service_box->currentIndex()==0);
