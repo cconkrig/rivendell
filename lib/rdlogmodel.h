@@ -101,6 +101,7 @@ class RDLogModel : public QAbstractTableModel
 
  private:
   QString StartTimeString(int line) const;
+  int SegueLength(RDLogLine *line) const;
   int LoadLines(const QString &logname,int id_offset,bool track_ptrs);
   void SaveLine(int line);
   void InsertLines(QString values);

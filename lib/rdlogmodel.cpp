@@ -756,8 +756,8 @@ bool RDLogModel::blockLength(int *nominal_length,int *actual_length,int line)
   //
   *nominal_length=start_time.msecsTo(end_time);
   for(int i=start_line;i<end_line;i++) {
-	  if((i<(lineCount()+1))&&((logLine(i+1)->transType()==RDLogLine::Segue))) {
-      *actual_length+=logLine(i)->averageSegueLength();
+    if(logLine(i+1)->transType()==RDLogLine::Segue) {
+      *actual_length+=SegueLength(logLine(i));
     }
     else {
       *actual_length+=logLine(i)->forcedLength();
@@ -766,6 +766,23 @@ bool RDLogModel::blockLength(int *nominal_length,int *actual_length,int line)
 
   return true;
 }
+
+
+int RDLogModel::SegueLength(RDLogLine *line) const
+{
+  int point=line->segueStartPoint(RDLogLine::LogPointer);
+  if(point>=0) {
+    int start=line->startPoint(RDLogLine::LogPointer);
+    if(start<0) {
+      start=line->startPoint(RDLogLine::CartPointer);
+    }
+    return point-start;
+  }
+  // The cart stores the duration of the tail after the segue starts.
+  unsigned length=line->forcedLength();
+  return length-qMin(length,line->averageSegueLength());
+}
+
 
 QTime RDLogModel::blockStartTime(int line) const
 {
@@ -797,20 +814,12 @@ QTime RDLogModel::blockStartTime(int line) const
   // Calculate Lengths
   //
   for(int i=start_line;i<line;i++) {
-    if((i<(lineCount()+1))&&((logLine(i+1)->transType()==RDLogLine::Segue))) {
+    if(logLine(i+1)->transType()==RDLogLine::Segue) {
+      int length=SegueLength(logLine(i));
       if(logLine(i)->segueStartPoint(RDLogLine::LogPointer)<0) {
-	actual_length+=100*(logLine(i)->averageSegueLength()/100);
+	length=100*(length/100);
       }
-      else {
-	if(logLine(i)->startPoint(RDLogLine::LogPointer)<0) {
-	  actual_length+=(logLine(i)->segueStartPoint(RDLogLine::LogPointer)-
-			  logLine(i)->startPoint(RDLogLine::CartPointer));
-	}
-	else {
-	  actual_length+=(logLine(i)->segueStartPoint(RDLogLine::LogPointer)-
-			  logLine(i)->startPoint(RDLogLine::LogPointer));
-	}
-      }
+      actual_length+=length;
     }
     else {
       actual_length+=100*(logLine(i)->forcedLength()/100);

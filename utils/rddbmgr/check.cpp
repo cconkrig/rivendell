@@ -139,6 +139,10 @@ bool MainObject::Check(QString *err_msg)
   // Validating Audio Lengths
   //
   if(db_check_all) {
+    printf("Recalculate audio cart lengths and segue averages (y/n)? ");
+    if(UserResponse()) {
+      RecalculateLengths();
+    }
     printf("Validating audio lengths (this may take some time)...\n");
     ValidateAudioLengths();
     printf("done.\n\n");
@@ -684,6 +688,18 @@ void MainObject::CheckCutCounts() const
     delete q1;
   }
   delete q;
+}
+
+
+void MainObject::RecalculateLengths() const
+{
+  QString sql=QString("select `NUMBER` from `CART` where ")+
+    QString::asprintf("`TYPE`=%d",RDCart::Audio);
+  RDSqlQuery q(sql);
+  while(q.next()) {
+    RDCart cart(q.value(0).toUInt());
+    cart.updateLength();
+  }
 }
 
 
