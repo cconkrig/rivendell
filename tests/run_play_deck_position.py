@@ -91,8 +91,8 @@ try:
         "insert ignore into SERVICES (NAME,DESCRIPTION) "
         "values ('TEST','Position fixture');"
         "insert into LOGS (NAME,SERVICE,LOG_EXISTS,NEXT_ID,ORIGIN_USER,"
-        "ORIGIN_DATETIME,MODIFIED_DATETIME) values "
-        "('position-fixture','TEST','Y',2,'user',NOW(),NOW());",True)
+        "ORIGIN_DATETIME,MODIFIED_DATETIME,AUTO_REFRESH) values "
+        "('position-fixture','TEST','Y',2,'user',NOW(),NOW(),'Y');",True)
     for i in range(2):
         cart=810010+i
         sql(f"insert into CART (NUMBER,TYPE,GROUP_NAME,TITLE,ARTIST,"

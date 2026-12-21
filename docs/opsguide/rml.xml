@@ -1651,7 +1651,9 @@
     </para>
     <para>
       Refresh the log currently loaded in log machine
-      <replaceable>mach</replaceable>. 
+      <replaceable>mach</replaceable>. If a synchronous macro is running,
+      RDAirPlay waits until it finishes or stops before applying changes.
+      Loading a log clears any outstanding refresh request.
     </para>
   </sect2>
 

@@ -25232,3 +25232,7 @@
 2026-11-26
 	* Checked cut dates, weekdays, dayparts and recorded length before
 	  selecting carts for a generated log.
+
+2026-12-21 Chris Conkright <noway@getlost.com>
+	* Fixed a stopped macro blocking automatic and manual log refreshes
+	  in 'RDLogPlay'. Discard pending refreshes when replacing the log.

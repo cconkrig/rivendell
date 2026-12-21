@@ -247,6 +247,7 @@ void RDLogPlay::setOpMode(RDAirPlayConf::OpMode mode)
 void RDLogPlay::setLogName(QString name)
 {
   if(logName()!=name) {
+    play_refresh_pending=false;
     CancelPendingPlayLoads();
     ++play_load_generation;
     RDLogModel::setLogName(name);
@@ -561,6 +562,7 @@ void RDLogPlay::load()
   int lines[TRANSPORT_QUANTITY];
   int running=0;
 
+  play_refresh_pending=false;
   CancelPendingPlayLoads();
   ++play_load_generation;
 
@@ -669,15 +671,16 @@ bool RDLogPlay::refresh()
   int running;
   int first_non_holdover = 0;
 
+  if(play_macro_running) {
+    play_refresh_pending=true;
+    return true;
+  }
+  play_refresh_pending=false;
   if(rda->config()->logLogRefresh()) {
     rda->syslog(rda->config()->logLogRefreshLevel(),"log refresh begins...");
     DumpToSyslog(rda->config()->logLogRefreshLevel(),"before refresh:");
   }
 
-  if(play_macro_running) {
-    play_refresh_pending=true;
-    return true;
-  }
   emit refreshStatusChanged(true);
   if((lineCount()==0)||(play_log==NULL)) {
     emit refreshStatusChanged(false);
@@ -848,6 +851,7 @@ void RDLogPlay::save(int line)
 
 void RDLogPlay::clear()
 {
+  play_refresh_pending=false;
   CancelPendingPlayLoads();
   ++play_load_generation;
   setLogName("");
@@ -1733,6 +1737,8 @@ void RDLogPlay::macroFinishedData()
 #endif
   int line=play_macro_deck->line();
   play_macro_deck->clear();
+  // FinishEvent() can start another synchronous macro.
+  play_macro_running=false;
   FinishEvent(line);
   RDLogLine *logline;
   if((logline=logLine(line))!=NULL) {
@@ -1740,12 +1746,8 @@ void RDLogPlay::macroFinishedData()
    LogTraffic(logline,(RDLogLine::PlaySource)(play_id+1),
 	      RDAirPlayConf::TrafficMacro,play_onair_flag);
   }
-  play_macro_running=false;
   UpdatePostPoint();
-  if(play_refresh_pending) {
-    refresh();
-    play_refresh_pending=false;
-  }
+  QueuePendingRefresh();
   ChangeTransport();
 }
 
@@ -1757,6 +1759,7 @@ void RDLogPlay::macroStoppedData()
 #endif
   int line=play_macro_deck->line();
   play_macro_deck->clear();
+  play_macro_running=false;
   RDLogLine *logline;
   if((logline=logLine(line))!=NULL) {
     logline->setStatus(RDLogLine::Finished);
@@ -1764,7 +1767,22 @@ void RDLogPlay::macroStoppedData()
 	      RDAirPlayConf::TrafficMacro,play_onair_flag);
   }
   UpdatePostPoint();
+  QueuePendingRefresh();
   ChangeTransport();
+}
+
+
+void RDLogPlay::QueuePendingRefresh()
+{
+  // A stop can occur inside a transition that still uses the log lines.
+  // Let it unwind before rebuilding the log.
+  if(play_refresh_pending&&!play_macro_running) {
+    QTimer::singleShot(0,this,[this]() {
+      if(play_refresh_pending) {
+        refresh();
+      }
+    });
+  }
 }
 
 

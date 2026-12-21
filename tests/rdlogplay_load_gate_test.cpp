@@ -28,6 +28,8 @@ class RDLogPlayLoadGateTest
                            int fd) const;
   bool checkBoundaries(RDLogPlay *play,const RDLogLine &audio) const;
   bool checkMakeNext(RDLogPlay *play,const RDLogLine &audio,int fd) const;
+  bool StartMacro(RDLogPlay *play,int line,int next,int delay) const;
+  bool CheckStoppedMacro(RDLogPlay *play,int line,int next) const;
 };
 
 bool RDLogPlayLoadGateTest::require(bool condition,const char *message) const
@@ -291,6 +293,73 @@ bool RDLogPlayLoadGateTest::checkMakeNext(RDLogPlay *play,
   return true;
 }
 
+
+bool RDLogPlayLoadGateTest::StartMacro(RDLogPlay *play,int line,int next,
+                                      int delay) const
+{
+  // Use a real sleeping macro without sending RML or changing the library.
+  RDLogLine *ll=play->logLine(line);
+  ll->setType(RDLogLine::Macro);
+  ll->setCartType(RDCart::Macro);
+  play->makeNext(next);
+  if(!play->play_macro_deck->load(QString::asprintf("SP %d!",delay))) {
+    return false;
+  }
+  play->play_macro_deck->setLine(line);
+  play->play_macro_deck->exec();
+  return require(play->play_macro_running&&
+                 (ll->status()==RDLogLine::Playing),"macro did not start");
+}
+
+
+bool RDLogPlayLoadGateTest::CheckStoppedMacro(RDLogPlay *play,int line,
+                                             int next) const
+{
+  for(int scenario=0;scenario<3;scenario++) {
+    if(!StartMacro(play,line,next,60000)) {
+      return false;
+    }
+    int reloads=0;
+    QObject scope;
+    QObject::connect(play,&RDLogPlay::reloaded,&scope,[&]() { ++reloads; });
+    if(scenario!=0) {
+      play->refresh();
+      play->refresh();
+      if(!require((reloads==0)&&play->play_refresh_pending,
+                  "refresh ran during a sleeping macro")) {
+        return false;
+      }
+    }
+    play->stop(true,0,3000);
+    if(scenario==2) {
+      // A full reload supersedes a refresh queued for the previous log.
+      play->load();
+    }
+    QCoreApplication::processEvents();
+    if(scenario==0) {
+      if(play->play_log->autoRefresh()) {
+        play->play_modified_datetime=play->play_modified_datetime.addSecs(-1);
+        RDNotification notify(RDNotification::LogType,
+                              RDNotification::ModifyAction,play->logName());
+        play->notificationReceivedData(&notify);
+      }
+      else {
+        play->refresh();
+      }
+    }
+    if(!require(!play->play_macro_running&&!play->play_refresh_pending&&
+                (reloads==1),"stopping a macro blocked log refresh")||
+       !require(play->play_pending_loads.isEmpty()&&!play->running()&&
+                ((scenario==2)||(play->nextLine()==next)),
+                "stopping a macro advanced audio")) {
+      return false;
+    }
+    play->load();
+  }
+  return true;
+}
+
+
 int RDLogPlayLoadGateTest::run()
 {
   const char *test_database=getenv("RD_TEST_DATABASE");
@@ -363,6 +432,9 @@ int RDLogPlayLoadGateTest::run()
     int target=firstPlayable(&play,current);
     if(target<0) {
       continue;
+    }
+    if(!CheckStoppedMacro(&play,current,target)) {
+      return 1;
     }
     RDLogLine target_copy=*play.logLine(target);
     RDLogLine trimmed=target_copy;

@@ -204,6 +204,7 @@ class RDLogPlay : public RDLogModel
   bool GetNextPlayable(int *line,bool skip_meta,bool forced_start=false);
   void LogPlayEvent(RDLogLine *logline);
   void RefreshEvents(int line,int line_quan,bool force_update=false);
+  void QueuePendingRefresh();
   void ChangeTransport();
   void Playing(int id);
   void Paused(int id);
