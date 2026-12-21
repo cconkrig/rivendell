@@ -94,7 +94,7 @@ class EditLog : public RDDialog
   
  private:
   void DeleteLines(int line,int count);
-  void SaveLog();
+  bool SaveLog();
   void UpdateCounters();
   void UpdateTracks();
   bool DeleteTracks();

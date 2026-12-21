@@ -732,7 +732,6 @@ void ListLog::loadButtonData()
   QString name=list_log->logName();
   QString svcname=list_log->serviceName();
   QString err_msg;
-  RDLog *edit_log;
   RDLogLock *log_lock=NULL;
 
   switch((ListLogs::Operation)list_logs_dialog->exec(&name,&svcname,&log_lock)) {
@@ -742,10 +741,9 @@ void ListLog::loadButtonData()
     break;
 
   case ListLogs::Save:
-    list_log->save();
-    edit_log=
-      new RDLog(list_log->logName().left(list_log->logName().length()-4));
-    delete edit_log;
+    if(!list_log->save()) {
+      QMessageBox::warning(this,tr("RDAirPlay"),tr("Unable to save log!"));
+    }
     break;
     
   case ListLogs::SaveAs:
@@ -756,7 +754,9 @@ void ListLog::loadButtonData()
     }
     list_log->setServiceName(svcname);
     list_log->setLogName(name);
-    list_log->save();
+    if(!list_log->save()) {
+      QMessageBox::warning(this,tr("RDAirPlay"),tr("Unable to save log!"));
+    }
     break;
 
   case ListLogs::Unload:

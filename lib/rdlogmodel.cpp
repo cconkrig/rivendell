@@ -262,6 +262,12 @@ QString RDLogModel::serviceName() const
 
 int RDLogModel::load(bool track_ptrs)
 {
+  return load(track_ptrs,NULL);
+}
+
+
+int RDLogModel::load(bool track_ptrs,int *revision)
+{
   RDLogLine line;
   QString sql;
   RDSqlQuery *q;
@@ -283,7 +289,7 @@ int RDLogModel::load(bool track_ptrs)
   d_max_id=log->nextId();
   delete log;
 
-  LoadLines(d_log_name,0,track_ptrs);
+  LoadLines(d_log_name,0,track_ptrs,revision);
 
   endResetModel();
 
@@ -299,39 +305,38 @@ void RDLogModel::saveModified(RDConfig *config,bool update_tracks)
   }
 }
 
-void RDLogModel::save(RDConfig *config,bool update_tracks,int line)
+bool RDLogModel::save(RDConfig *config,bool update_tracks,int line)
 {
-  QString sql;
-  RDSqlQuery *q;
-
-  if(d_log_name.isEmpty()) {
-    return;
+  if(d_log_name.isEmpty()||(line>=lineCount())) {
+    return false;
   }
+
+  QString values;
   if(line<0) {
-    if(exists()) {
-      sql=QString("delete from `LOG_LINES` where ")+
-	"`LOG_NAME`='"+RDEscapeString(d_log_name)+"'";
-      RDSqlQuery::apply(sql);
+    for(int i=0;i<lineCount();i++) {
+      if(i>0) {
+        values+=",";
+      }
+      InsertLineValues(&values,i);
     }
-    if (d_log_lines.size() > 0) {
-       QString values = "";
-       for(int i=0;i<d_log_lines.size();i++) {
-         InsertLineValues(&values, i);
-        if (i<d_log_lines.size()-1) {
-           values += ",";
-         }
-       }
-       InsertLines(values);
+    // LOG_LINES can be MyISAM. Keep the replacement and removal of any
+    // old tail together, with all formatting done before taking the lock.
+    QString trim=QString("delete from `LOG_LINES` where ")+
+      "`LOG_NAME`='"+RDEscapeString(d_log_name)+"' && "+
+      QString::asprintf("`COUNT`>=%d",lineCount());
+    if(!RDSqlQuery::apply("lock tables `LOG_LINES` write")) {
+      return false;
+    }
+    bool ok=(values.isEmpty()||ReplaceLines(values))&&RDSqlQuery::apply(trim);
+    if(!RDSqlQuery::apply("unlock tables")||!ok) {
+      return false;
     }
   }
   else {
-    sql=QString("delete from `LOG_LINES` where ")+
-      "`LOG_NAME`='"+RDEscapeString(d_log_name)+"' && "+
-      QString::asprintf("`COUNT`=%d",line);
-    q=new RDSqlQuery(sql);
-    delete q;
-    SaveLine(line);
-    // BPM - Clear the modified flag
+    InsertLineValues(&values,line);
+    if(!ReplaceLines(values)) {
+      return false;
+    }
     d_log_lines[line]->clearModified();
   }
   RDLog *log=new RDLog(d_log_name);
@@ -342,6 +347,7 @@ void RDLogModel::save(RDConfig *config,bool update_tracks,int line)
     log->updateTracks();
   }
   delete log;
+  return true;
 }
 
 
@@ -1069,7 +1075,8 @@ QString RDLogModel::StartTimeString(int line) const
 }
 
 
-int RDLogModel::LoadLines(const QString &logname,int id_offset,bool track_ptrs)
+int RDLogModel::LoadLines(const QString &logname,int id_offset,
+			  bool track_ptrs,int *revision)
 {
   RDLogLine line;
   RDSqlQuery *q1;
@@ -1161,12 +1168,16 @@ int RDLogModel::LoadLines(const QString &logname,int id_offset,bool track_ptrs)
     "`CART`.`END_DATETIME`,"+            // 61
     "`LOG_LINES`.`EVENT_LENGTH`,"+       // 62
     "`CART`.`USE_EVENT_LENGTH`,"+        // 63
-    "`CART`.`NOTES` "+                   // 64
+    "`CART`.`NOTES`,"+                   // 64
+    "`LOG_LINES`.`ID` "+                 // 65
     "from `LOG_LINES` left join `CART` "+
     "on `LOG_LINES`.`CART_NUMBER`=`CART`.`NUMBER` where "+
     "`LOG_LINES`.`LOG_NAME`='"+RDEscapeString(logname)+"' "+
     "order by `COUNT`";
   q=new RDSqlQuery(sql);
+  if(revision!=NULL) {
+    *revision=q->isActive()?0:-1;
+  }
   if(q->size()<=0) {
     delete q;
     return 0;
@@ -1176,6 +1187,9 @@ int RDLogModel::LoadLines(const QString &logname,int id_offset,bool track_ptrs)
     lines++;
     line.clear();
     q->next();
+    if(revision!=NULL) {
+      *revision=qMax(*revision,q->value(65).toInt());
+    }
     line.setType((RDLogLine::Type)q->value(27).toInt());       // Type
     line.setId(q->value(0).toInt()+id_offset);                 // Log Line ID
     if((q->value(0).toInt()+id_offset)>d_max_id) {
@@ -1428,11 +1442,11 @@ int RDLogModel::LoadLines(const QString &logname,int id_offset,bool track_ptrs)
 }
 
 
-void RDLogModel::InsertLines(QString values) {
-  QString sql;
-  RDSqlQuery *q;
-
-  sql = QString("insert into LOG_LINES (")+
+bool RDLogModel::ReplaceLines(const QString &values)
+{
+  // LOG_NAME and COUNT form a unique key. Keep the old log readable
+  // until the replacement is ready, including for single-line saves.
+  QString sql=QString("replace into `LOG_LINES` (")+
     "`LOG_NAME`,"+           // 00
     "`LINE_ID`,"+            // 01
     "`COUNT`,"+              // 02
@@ -1473,8 +1487,7 @@ void RDLogModel::InsertLines(QString values) {
     "`DUCK_DOWN_GAIN`,"+     // 37
     "`EVENT_LENGTH`) "+      // 38
     "values "+values;
-  q=new RDSqlQuery(sql);
-  delete q;
+  return RDSqlQuery::apply(sql);
 }
 
 
@@ -1524,14 +1537,6 @@ void RDLogModel::InsertLineValues(QString *query, int line)
     QString::asprintf("%d)",ll->eventLength());
   *query += sql;
 }
-
-void RDLogModel::SaveLine(int line)
-{
-  QString values = "";
-  InsertLineValues(&values, line);
-  InsertLines(values);
-}
-
 
 void RDLogModel::emitDataChanged(int row)
 {

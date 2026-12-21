@@ -32,6 +32,8 @@ class RDLogPlayLoadGateTest
   bool CheckStoppedMacro(RDLogPlay *play,int line,int next) const;
   bool CheckMacroAdvance(RDLogPlay *play,int line,int next,int fd) const;
   bool CheckAbandonedLoad(RDLogPlay *play,int line,int next,int fd) const;
+  bool CheckEdits(RDLogPlay *play,int fd) const;
+  bool CheckSaves(RDLogPlay *play) const;
 };
 
 bool RDLogPlayLoadGateTest::require(bool condition,const char *message) const
@@ -467,6 +469,137 @@ bool RDLogPlayLoadGateTest::CheckAbandonedLoad(RDLogPlay *play,int line,
 }
 
 
+bool RDLogPlayLoadGateTest::CheckEdits(RDLogPlay *play,int fd) const
+{
+  for(int remove_target=0;remove_target<2;remove_target++) {
+    play->insert(2,810010,RDLogLine::Play,RDLogLine::Play);
+    play->logLine(0)->setStatus(RDLogLine::Finished);
+    play->makeNext(1);
+    readCommands(fd);
+    play->FinishEvent(0);
+    if(!require(play->play_pending_loads.size()==1,"no incoming audio")) {
+      return false;
+    }
+    unsigned serial=play->play_pending_loads.firstKey();
+    play->remove(2,1);
+    play->insert(1,810010,RDLogLine::Play,RDLogLine::Play);
+    play->insert(0,810010,RDLogLine::Play,RDLogLine::Play);
+    play->remove(0,1);
+    play->move(2,1);
+    play->move(0,2);
+    play->remove(1,2);
+    if(!require(play->play_pending_loads.contains(serial)&&
+                (play->play_pending_loads[serial].line==0)&&
+                (play->play_pending_loads[serial].deck->id()==0)&&
+                (play->nextLine()==0)&&(play->logLine(0)->id()==1),
+                "row edit lost the pending audio target")) {
+      return false;
+    }
+    if(remove_target) {
+      play->remove(0,1);
+    }
+    rda->cae()->DispatchCommand(QString::asprintf("LP %u 0 0 TEST +",serial));
+    QCoreApplication::processEvents();
+    QString commands=readCommands(fd);
+    if(!require(play->play_pending_loads.isEmpty()&&
+                (commands.count(QString::asprintf("UP %u!",serial))==
+                 remove_target)&&
+                (commands.count(QString::asprintf("PY %u ",serial))==
+                 1-remove_target)&&(play->running()==1-remove_target),
+                "wrong audio start or unload after editing a pending LP")) {
+      return false;
+    }
+    if(!remove_target) {
+      play->Stopped(0);
+    }
+    play->load();
+  }
+
+  if(!StartMacro(play,0,1,60000)) {
+    return false;
+  }
+  play->insert(2,810010,RDLogLine::Play,RDLogLine::Play);
+  if(!require(play->play_macro_deck->line()==0,
+              "insert after a macro moved its deck")) {
+    return false;
+  }
+  RDLogLine copy=*play->logLine(2);
+  play->insert(0,&copy);
+  play->remove(3,1);
+  play->move(2,1);
+  if(!require(play->play_macro_deck->line()==2,
+              "macro lost its row during remove or move")) {
+    return false;
+  }
+  play->stop(true,0,0);
+  if(!require(!play->play_macro_running&&
+              (play->logLine(2)->status()==RDLogLine::Finished)&&
+              (play->logLine(1)->status()==RDLogLine::Scheduled),
+              "macro stop finished the wrong row")) {
+    return false;
+  }
+  play->load();
+  return true;
+}
+
+
+bool RDLogPlayLoadGateTest::CheckSaves(RDLogPlay *play) const
+{
+  RDLogModel editor;
+  editor.setLogName(play->logName());
+  if(editor.load()!=2) {
+    return false;
+  }
+  RDNotification notify(RDNotification::LogType,RDNotification::ModifyAction,
+                        play->logName());
+  QDateTime base=play->play_log->modifiedDatetime().addSecs(10);
+  play->makeNext(0);
+  if(!play->StartEvent(0,RDLogLine::Play,0,RDLogLine::StartManual)||
+     (play->play_pending_loads.size()!=1)) {
+    return false;
+  }
+  unsigned serial=play->play_pending_loads.firstKey();
+  play->playLoadedData(serial);
+  QObject *deck=play->logLine(0)->playDeck();
+  int reloads=0;
+  QObject receiver;
+  QObject::connect(play,&RDLogPlay::reloaded,&receiver,[&]() { reloads++; });
+  for(int i=0;i<3;i++) {
+    RDLogLine::TransType type=i==0?RDLogLine::Segue:RDLogLine::Stop;
+    if(i==2) {
+      type=RDLogLine::Play;
+    }
+    editor.logLine(1)->setTransType(type);
+    if(!editor.save(rda->config(),true,i==2?1:-1)) {
+      return false;
+    }
+    play->play_log->setModifiedDatetime(base.addMSecs(100+400*i));
+    if(!require(play->isRefreshable(),"poll missed a same-second save")) {
+      return false;
+    }
+    if(i==1) {
+      // The playing callback polls the log before a notification arrives.
+      rda->cae()->DispatchCommand(QString::asprintf("PY %u 0 0 0 +",serial));
+    }
+    else {
+      play->notificationReceivedData(&notify);
+    }
+    play->notificationReceivedData(&notify);
+    if(!require((reloads==i+1)&&!play->isRefreshable()&&
+                (play->logLine(0)->playDeck()==deck)&&
+                (play->logLine(0)->status()==RDLogLine::Playing)&&
+                (play->nextLine()==1)&&
+                (play->lineCount()==2)&&(play->logLine(1)->transType()==type),
+                "same-second save missed or notification replayed")) {
+      return false;
+    }
+  }
+  play->Stopped(0);
+  play->load();
+  return true;
+}
+
+
 int RDLogPlayLoadGateTest::run()
 {
   const char *test_database=getenv("RD_TEST_DATABASE");
@@ -539,6 +672,11 @@ int RDLogPlayLoadGateTest::run()
     int target=firstPlayable(&play,current);
     if(target<0) {
       continue;
+    }
+    if((qgetenv("RD_TEST_DATABASE")=="rivendell_test_position")&&
+       (play.logName()=="position-fixture")&&
+       (!CheckEdits(&play,cae_fds[1])||!CheckSaves(&play))) {
+      return 1;
     }
     if(!CheckStoppedMacro(&play,current,target)||
        !CheckMacroAdvance(&play,current,target,cae_fds[1])||

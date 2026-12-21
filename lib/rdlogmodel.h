@@ -55,8 +55,9 @@ class RDLogModel : public QAbstractTableModel
   void setLogName(QString logname);
   QString serviceName() const;
   int load(bool track_ptrs=false);
+  int load(bool track_ptrs,int *revision);
   void saveModified(RDConfig *config,bool update_tracks=true);
-  void save(RDConfig *config,bool update_tracks=true,int line=-1);
+  bool save(RDConfig *config,bool update_tracks=true,int line=-1);
   int append(const QString &logname,bool track_ptrs=false);
   int validate(QString *report,const QDate &date);
   void clear();
@@ -102,9 +103,9 @@ class RDLogModel : public QAbstractTableModel
  private:
   QString StartTimeString(int line) const;
   int SegueLength(RDLogLine *line) const;
-  int LoadLines(const QString &logname,int id_offset,bool track_ptrs);
-  void SaveLine(int line);
-  void InsertLines(QString values);
+  int LoadLines(const QString &logname,int id_offset,bool track_ptrs,
+		int *revision=NULL);
+  bool ReplaceLines(const QString &values);
   void InsertLineValues(QString *query, int line);
   void MakeModel();
   QPalette d_palette;

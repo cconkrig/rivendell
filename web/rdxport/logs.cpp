@@ -507,44 +507,40 @@ void Xport::SaveLog()
     SendNotification(RDNotification::LogType,RDNotification::AddAction,
 		     QVariant(log->name()));
   }
-  if(lock_guid.isEmpty()) {
+  bool own_lock=lock_guid.isEmpty();
+  if(own_lock) {
     QString username=rda->user()->name();
     QString stationname=xport_remote_hostname;
     QHostAddress addr=xport_remote_address;
     lock_guid=RDLogLock::makeGuid(stationname);
-    if(RDLogLock::tryLock(&username,&stationname,&addr,log_name,lock_guid)) {
-      log->setService(service_name);
-      log->setDescription(description);
-      log->setPurgeDate(purge_date);
-      log->setAutoRefresh(auto_refresh);
-      log->setStartDate(start_date);
-      log->setEndDate(end_date);
-      log->setModifiedDatetime(QDateTime::currentDateTime());
-      logmodel->save(rda->config());
-      SendNotification(RDNotification::LogType,RDNotification::ModifyAction,
-		       QVariant(log->name()));
-      RDLogLock::clearLock(lock_guid);
-    }
-    else {
+    if(!RDLogLock::tryLock(&username,&stationname,&addr,log_name,lock_guid)) {
       XmlExit("unable to get log lock",404);
     }
   }
   else {
-    if(RDLogLock::validateLock(log_name,lock_guid)) {
-      log->setService(service_name);
-      log->setDescription(description);
-      log->setPurgeDate(purge_date);
-      log->setAutoRefresh(auto_refresh);
-      log->setStartDate(start_date);
-      log->setEndDate(end_date);
-      log->setModifiedDatetime(QDateTime::currentDateTime());
-      logmodel->save(rda->config());
-      SendNotification(RDNotification::LogType,RDNotification::ModifyAction,
-		       QVariant(log->name()));
-    }
-    else {
+    if(!RDLogLock::validateLock(log_name,lock_guid)) {
       XmlExit("invalid log lock",400);
     }
+  }
+
+  // AirPlay also polls MODIFIED_DATETIME between notifications.
+  if(!logmodel->save(rda->config())) {
+    if(own_lock) {
+      RDLogLock::clearLock(lock_guid);
+    }
+    XmlExit("unable to save log lines",500);
+  }
+  log->setService(service_name);
+  log->setDescription(description);
+  log->setPurgeDate(purge_date);
+  log->setAutoRefresh(auto_refresh);
+  log->setStartDate(start_date);
+  log->setEndDate(end_date);
+  log->setModifiedDatetime(QDateTime::currentDateTime());
+  SendNotification(RDNotification::LogType,RDNotification::ModifyAction,
+                   QVariant(log->name()));
+  if(own_lock) {
+    RDLogLock::clearLock(lock_guid);
   }
   XmlExit(QString::asprintf("OK Saved %d events",logmodel->lineCount()),
 	  200,"logs.cpp",LINE_NUMBER);

@@ -21,6 +21,8 @@
 #ifndef RDLOGPLAY_H
 #define RDLOGPLAY_H
 
+#include <functional>
+
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -88,7 +90,7 @@ class RDLogPlay : public RDLogModel
   void load();
   void append(const QString &log_name);
   bool refresh();
-  void save(int line=-1);
+  bool save(int line=-1);
   void clear();
   void insert(int line,int cartnum,RDLogLine::TransType next_type,
 	      RDLogLine::TransType type=RDLogLine::Play);
@@ -183,6 +185,9 @@ class RDLogPlay : public RDLogModel
 			       int trans_length);
   bool StartLoadedAudioEvent(unsigned serial);
   void CancelPendingPlayLoads(int line=-1);
+  void RemapDecks(const std::function<int(int)> &map);
+  void SetNextLine(int line);
+  int LineRevision() const;
   void FailPendingPlayLoad(unsigned serial,const QString &reason);
   void CleanupEvent(int id);
   void UpdateStartTimes();
@@ -259,6 +264,7 @@ class RDLogPlay : public RDLogModel
   RDLog *play_log;
   QDateTime play_link_datetime;
   QDateTime play_modified_datetime;
+  int play_line_revision;
   bool play_refreshable;
   bool play_onair_flag;
   int play_duck_volume_port1;

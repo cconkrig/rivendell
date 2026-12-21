@@ -963,11 +963,9 @@ void EditLog::saveData()
 			 tr("Unable to save log, audio deletion error!"));
     return;
   }
-  SaveLog();
-  SetLogModified(false);
-  edit_log->setAutoRefresh(edit_autorefresh_box->currentIndex()==0);
-  edit_log->
-    setModifiedDatetime(QDateTime(QDate::currentDate(),QTime::currentTime()));
+  if(SaveLog()) {
+    SetLogModified(false);
+  }
 }
 
 
@@ -1005,7 +1003,10 @@ void EditLog::saveasData()
 	edit_service_box->setCurrentIndex(i);
       }
     }
-    SaveLog();
+    if(!SaveLog()) {
+      delete log;
+      return;
+    }
     edit_logname_label->setText(logname);
     edit_origin_label->
       setText(edit_log->originUser()+QString(" - ")+
@@ -1063,7 +1064,9 @@ void EditLog::okData()
 	return;
       }
     }
-    SaveLog();
+    if(!SaveLog()) {
+      return;
+    }
     DeleteTracks();
   }
   edit_player->stop();
@@ -1090,7 +1093,9 @@ void EditLog::cancelData()
 			     tr("The log contains carts that are disabled\nfor the selected service!"));
 	    return;
       }
-      SaveLog();
+      if(!SaveLog()) {
+	return;
+      }
       break;
 
     case QMessageBox::Cancel:
@@ -1202,8 +1207,12 @@ void EditLog::DeleteLines(int line,int count)
 }
 
 
-void EditLog::SaveLog()
+bool EditLog::SaveLog()
 {
+  if(!edit_log_model->save(rda->config())) {
+    QMessageBox::warning(this,tr("RDLogEdit"),tr("Unable to save log!"));
+    return false;
+  }
   edit_log->setDescription(edit_description_edit->text());
   if(edit_purgedate_box->isChecked()) {
     edit_log->setPurgeDate(edit_purgedate_edit->date());
@@ -1225,10 +1234,10 @@ void EditLog::SaveLog()
     edit_log->setEndDate(QDate());
   }
   edit_log->setAutoRefresh(edit_autorefresh_box->currentIndex()==0);
-  edit_log_model->save(rda->config());
   edit_log->
     setModifiedDatetime(QDateTime(QDate::currentDate(),QTime::currentTime()));
   SendNotification(RDNotification::ModifyAction,edit_log->name());
+  return true;
 }
 
 

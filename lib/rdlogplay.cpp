@@ -43,6 +43,7 @@ RDLogPlay::RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *paren
   // Initialize Data Structures
   //
   play_log=NULL;
+  play_line_revision=0;
   play_id=id;
   play_event_player=player;
   play_onair_flag=false;
@@ -548,6 +549,12 @@ void RDLogPlay::makeNext(int line,bool refresh_status)
       CancelPendingPlayLoads(play_pending_loads.value(serials.at(i)).line);
     }
   }
+  SetNextLine(line);
+}
+
+
+void RDLogPlay::SetNextLine(int line)
+{
   play_next_line=line;
   SendNowNext();
   SetTransTimer();
@@ -596,7 +603,7 @@ void RDLogPlay::load()
   //
   // Load Events
   //
-  RDLogModel::load();
+  RDLogModel::load(false,&play_line_revision);
   play_rescan_pos=0;
   if(play_timescaling_available) {
     for(int i=0;i<lineCount();i++) {
@@ -683,7 +690,7 @@ bool RDLogPlay::refresh()
   }
 
   emit refreshStatusChanged(true);
-  if((lineCount()==0)||(play_log==NULL)) {
+  if(play_log==NULL) {
     emit refreshStatusChanged(false);
     emit refreshabilityChanged(false);
     return true;
@@ -694,8 +701,16 @@ bool RDLogPlay::refresh()
   //
   RDLogModel *e=new RDLogModel();
   e->setLogName(logName());
-  e->load();
-  play_modified_datetime=play_log->modifiedDatetime();
+  QDateTime modified=play_log->modifiedDatetime();
+  int revision;
+  e->load(false,&revision);
+  if((revision<0)||!modified.isValid()) {
+    delete e;
+    emit refreshStatusChanged(false);
+    return false;
+  }
+  play_modified_datetime=modified;
+  play_line_revision=revision;
 
   //
   // Get the Next Event
@@ -832,9 +847,11 @@ bool RDLogPlay::refresh()
 }
 
 
-void RDLogPlay::save(int line)
+bool RDLogPlay::save(int line)
 {
-  RDLogModel::save(rda->config(),line);
+  if(!RDLogModel::save(rda->config(),true,line)) {
+    return false;
+  }
   if(play_log!=NULL) {
     delete play_log;
   }
@@ -842,11 +859,13 @@ void RDLogPlay::save(int line)
   QDateTime current_datetime=
     QDateTime(QDate::currentDate(),QTime::currentTime());
   play_log->setModifiedDatetime(current_datetime);
-  play_modified_datetime=current_datetime;
+  play_modified_datetime=play_log->modifiedDatetime();
+  play_line_revision=LineRevision();
   if(play_refreshable) {
     play_refreshable=false;
     emit refreshabilityChanged(play_refreshable);
   }
+  return true;
 }
 
 
@@ -876,12 +895,25 @@ void RDLogPlay::clear()
 }
 
 
+void RDLogPlay::RemapDecks(const std::function<int(int)> &map)
+{
+  // Pending decks are already allocated but absent from runningEvents().
+  for(int i=0;i<RD_MAX_STREAMS;i++) {
+    if(play_deck_active[i]) {
+      play_deck[i]->setId(map(play_deck[i]->id()));
+    }
+  }
+  for(auto it=play_pending_loads.begin();it!=play_pending_loads.end();++it) {
+    it->line=map(it->line);
+  }
+  play_macro_deck->setLine(map(play_macro_deck->line()));
+}
+
+
 void RDLogPlay::insert(int line,int cartnum,RDLogLine::TransType next_type,
 		     RDLogLine::TransType type)
 {
   RDLogLine *logline;
-  int lines[TRANSPORT_QUANTITY];
-  RDPlayDeck *playdeck;
   int mod_line=-1;
   
   if(line<(lineCount()-1)) {
@@ -890,27 +922,17 @@ void RDLogPlay::insert(int line,int cartnum,RDLogLine::TransType next_type,
     }
   }
 
-  int running=runningEvents(lines);
-  for(int i=0;i<running;i++) {
-    if((logline=logLine(lines[i]))!=NULL) {
-      if((playdeck=(RDPlayDeck *)logline->playDeck())!=NULL) {
-	if((playdeck->id()>=0)&&
-	   (playdeck->id()>=line)) {
-	  playdeck->setId(playdeck->id()+1);
-	}
-      }
-    }
-  }
-  if(play_macro_deck->line()>=0) {
-    play_macro_deck->setLine(play_macro_deck->line()+1);
-  }
+  bool follow=(nextLine()>line)||
+    ((nextLine()==line)&&(nextEvent()!=NULL)&&
+     (nextEvent()->playDeck()!=NULL));
+  RemapDecks([line](int row) { return row>=line?row+1:row; });
   RDLogModel::insert(line,1);
   if((logline=logLine(line))==NULL) {
     RDLogModel::remove(line,1);
     return;
   }
-  if(nextLine()>line) {
-    makeNext(nextLine()+1);
+  if(follow) {
+    SetNextLine(nextLine()+1);
   }
   if(nextLine()<0) {
     play_next_line=line;
@@ -934,8 +956,6 @@ void RDLogPlay::insert(int line,RDLogLine *l,bool update,
 		       bool preserv_custom_transition)
 {
   RDLogLine *logline;
-  int lines[TRANSPORT_QUANTITY];
-  RDPlayDeck *playdeck;
   int mod_line=-1;
   
   if(line<(lineCount()-1)) {
@@ -944,28 +964,18 @@ void RDLogPlay::insert(int line,RDLogLine *l,bool update,
     }
   }
 
-  int running=runningEvents(lines);
-  for(int i=0;i<running;i++) {
-    if((logline=logLine(lines[i]))!=NULL) {
-      if((playdeck=(RDPlayDeck *)logline->playDeck())!=NULL) {
-	if((playdeck->id()>=0)&&
-	   (playdeck->id()>=line)) {
-	  playdeck->setId(playdeck->id()+1);
-	}
-      }
-    }
-  }
-  if(play_macro_deck->line()>=0) {
-    play_macro_deck->setLine(play_macro_deck->line()+1);
-  }
+  bool follow=(nextLine()>line)||
+    ((nextLine()==line)&&(nextEvent()!=NULL)&&
+     (nextEvent()->playDeck()!=NULL));
+  RemapDecks([line](int row) { return row>=line?row+1:row; });
   RDLogModel::insert(line,1,preserv_custom_transition);
   if((logline=logLine(line))==NULL) {
     RDLogModel::remove(line,1);
     return;
   }
   *logline=*l;
-  if(nextLine()>line && update) {
-    makeNext(nextLine()+1);
+  if(follow&&update) {
+    SetNextLine(nextLine()+1);
   }
   if(nextLine()<0) {
     play_next_line=line;
@@ -993,17 +1003,25 @@ void RDLogPlay::remove(int line,int num_lines,bool update,
   RDLogLine *logline;
   int mod_line=-1;
 
-  if((num_lines==0)||(line<0)||(line>=lineCount())) {
+  if((num_lines<=0)||(line<0)||(line>=lineCount())) {
     return;
   }
-  CancelPendingPlayLoads();
+  num_lines=qMin(num_lines,lineCount()-line);
+  int end=line+num_lines;
+  if(play_macro_running&&(play_macro_deck->line()>=line)&&
+     (play_macro_deck->line()<end)) {
+    play_macro_deck->stop();
+  }
   if((line+num_lines)<(lineCount()-1)) {
     if(logLine(line+num_lines)->hasCustomTransition()) {
       mod_line=line;
     }
   }
 
-  for(int i=line;i<(line+num_lines);i++) {
+  for(int i=line;i<end;i++) {
+    if(!play_pending_loads.isEmpty()) {
+      CancelPendingPlayLoads(i);
+    }
     if((logline=logLine(i))!=NULL) {
       if((playdeck=(RDPlayDeck *)logline->playDeck())!=NULL) {
 	playdeck->clear();
@@ -1012,30 +1030,16 @@ void RDLogPlay::remove(int line,int num_lines,bool update,
     }
   }
 
-  int lines[TRANSPORT_QUANTITY];
-
   if(update) {
     emit removed(line,num_lines,false);
-    }
-  int running=runningEvents(lines);
-  for(int i=0;i<running;i++) {
-    if((logline=logLine(lines[i]))!=NULL) {
-      if(logline->type()==RDLogLine::Cart) {
-	playdeck=(RDPlayDeck *)logline->playDeck();
-	if((playdeck->id()>=0)&&(playdeck->id()>line)) {
-	  playdeck->setId(playdeck->id()-num_lines);
-	}
-      }
-    }
   }
-  if(play_macro_deck->line()>0) {
-    play_macro_deck->setLine(play_macro_deck->line()-num_lines);
-  }
-
+  RemapDecks([end,num_lines](int row) {
+    return row>=end?row-num_lines:row;
+  });
   RDLogModel::remove(line,num_lines,preserv_custom_transition);
   if(update) {
     if(nextLine()>line) {
-      makeNext(nextLine()-num_lines);
+      SetNextLine(qMax(line,nextLine()-num_lines));
     }
     UpdateStartTimes();
     if(lineCount()==0) {
@@ -1053,11 +1057,12 @@ void RDLogPlay::remove(int line,int num_lines,bool update,
 
 void RDLogPlay::move(int from_line,int to_line)
 {
-  int offset=0;
-  int lines[TRANSPORT_QUANTITY];
-  RDLogLine *logline;
-  RDPlayDeck *playdeck;
   int mod_line[2]={-1,-1};
+
+  to_line=qMin(to_line,lineCount()-1);
+  if((logLine(from_line)==NULL)||(to_line<0)||(from_line==to_line)) {
+    return;
+  }
 
   if(from_line<(lineCount()-1)) {
     if(logLine(from_line+1)->hasCustomTransition()) {
@@ -1081,40 +1086,21 @@ void RDLogPlay::move(int from_line,int to_line)
   }
 
   emit removed(from_line,1,true);
-  int running=runningEvents(lines,false);
-  for(int i=0;i<running;i++) {
-    if((logline=logLine(lines[i]))!=NULL) {
-      playdeck=(RDPlayDeck *)logline->playDeck();
-      if(playdeck->id()>=0) {
-	if((playdeck->id()>from_line)&&
-	   (playdeck->id()<=to_line)) {
-	  playdeck->setId(playdeck->id()-1);
-	}
-	else {
-	  if((playdeck->id()<from_line)&&
-	     (playdeck->id()>to_line)) {
-	    playdeck->setId(playdeck->id()+1);
-	  }
-	}
-      }
+  auto moved=[from_line,to_line](int row) {
+    if(row==from_line) {
+      return to_line;
     }
-  }
-  if(play_macro_deck->line()>=0) {
-    if((play_macro_deck->line()>from_line)&&
-       (play_macro_deck->line()<=to_line)) {
-      play_macro_deck->setLine(play_macro_deck->line()-1);
+    if((row>from_line)&&(row<=to_line)) {
+      return row-1;
     }
-    else {
-      if((play_macro_deck->line()<from_line)&&
-	 (play_macro_deck->line()>to_line)) {
-	play_macro_deck->setLine(play_macro_deck->line()+1);
-      }
+    if((row<from_line)&&(row>=to_line)) {
+      return row+1;
     }
-  }
-
-  if(to_line>from_line) {
-    offset=1;
-  }
+    return row;
+  };
+  // Moving an unstarted selection away leaves the cursor in its slot.
+  bool follow=(nextLine()!=from_line)||(nextEvent()->playDeck()!=NULL);
+  RemapDecks(moved);
   RDLogModel::move(from_line,to_line);
   UpdateStartTimes();
   SetTransTimer();
@@ -1125,16 +1111,11 @@ void RDLogPlay::move(int from_line,int to_line)
       emit modified(mod_line[i]);
     }
   }
-  if((nextLine()>from_line)&&(nextLine()<=(to_line+offset))) {
-    makeNext(nextLine()-1);
+  if(follow&&(moved(nextLine())!=nextLine())) {
+    SetNextLine(moved(nextLine()));
   }
   else {
-    if((nextLine()<from_line)&&(nextLine()>to_line)) {
-      makeNext(nextLine()+1);
-    }
-    else {
-      ChangeTransport();
-    }
+    ChangeTransport();
   }
 }
 
@@ -1457,14 +1438,32 @@ void RDLogPlay::resync()
 }
 
 
+int RDLogPlay::LineRevision() const
+{
+  QString sql=QString("select max(`ID`) from `LOG_LINES` where ")+
+    "`LOG_NAME`='"+RDEscapeString(logName())+"'";
+  RDSqlQuery q(sql);
+  return q.next()?q.value(0).toInt():-1;
+}
+
+
 bool RDLogPlay::isRefreshable() const
 {
-  if(play_log==NULL) {
+  if((play_log==NULL)||!play_log->exists()||
+     (play_log->linkDatetime()!=play_link_datetime)) {
     return false;
   }
-  return (play_log->exists())&&
-    (play_log->linkDatetime()==play_link_datetime)&&
-    (play_log->modifiedDatetime()>play_modified_datetime);
+  QDateTime modified=play_log->modifiedDatetime();
+  if(!modified.isValid()||(modified<play_modified_datetime)) {
+    return false;
+  }
+  if(modified>play_modified_datetime) {
+    return true;
+  }
+  // DATETIME resolves to seconds. A saved line gets a new physical ID
+  // even when its logical LINE_ID and the log timestamp stay the same.
+  int revision=LineRevision();
+  return (revision>=0)&&(revision!=play_line_revision);
 }
 
 
@@ -1864,8 +1863,7 @@ void RDLogPlay::notificationReceivedData(RDNotification *notify)
     // Check Refreshability
     //
     if((play_log!=NULL)&&(notify->id().toString()==play_log->name())) {
-      if((!play_log->exists())||(play_log->linkDatetime()!=play_link_datetime)||
-	 (play_log->modifiedDatetime()<=play_modified_datetime)) {
+      if(!isRefreshable()) {
 	if(play_refreshable) {
 	  play_refreshable=false;
 	  emit refreshabilityChanged(play_refreshable);
