@@ -671,7 +671,8 @@ bool RDLogPlay::refresh()
   int running;
   int first_non_holdover = 0;
 
-  if(play_macro_running) {
+  // Rebuilding the scheduled lines would cancel an unconfirmed CAE load.
+  if(play_macro_running||!play_pending_loads.isEmpty()) {
     play_refresh_pending=true;
     return true;
   }
@@ -1776,7 +1777,8 @@ void RDLogPlay::QueuePendingRefresh()
 {
   // A stop can occur inside a transition that still uses the log lines.
   // Let it unwind before rebuilding the log.
-  if(play_refresh_pending&&!play_macro_running) {
+  if(play_refresh_pending&&(!play_macro_running)&&
+     play_pending_loads.isEmpty()) {
     QTimer::singleShot(0,this,[this]() {
       if(play_refresh_pending) {
         refresh();
@@ -2499,6 +2501,7 @@ void RDLogPlay::CancelPendingPlayLoads(int line)
       emit modified(pending.line);
     }
   }
+  QueuePendingRefresh();
 }
 
 
@@ -2524,6 +2527,7 @@ void RDLogPlay::FailPendingPlayLoad(unsigned serial,const QString &reason)
 void RDLogPlay::playLoadedData(unsigned serial)
 {
   StartLoadedAudioEvent(serial);
+  QueuePendingRefresh();
 }
 
 

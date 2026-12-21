@@ -30,6 +30,8 @@ class RDLogPlayLoadGateTest
   bool checkMakeNext(RDLogPlay *play,const RDLogLine &audio,int fd) const;
   bool StartMacro(RDLogPlay *play,int line,int next,int delay) const;
   bool CheckStoppedMacro(RDLogPlay *play,int line,int next) const;
+  bool CheckMacroAdvance(RDLogPlay *play,int line,int next,int fd) const;
+  bool CheckAbandonedLoad(RDLogPlay *play,int line,int next,int fd) const;
 };
 
 bool RDLogPlayLoadGateTest::require(bool condition,const char *message) const
@@ -360,6 +362,111 @@ bool RDLogPlayLoadGateTest::CheckStoppedMacro(RDLogPlay *play,int line,
 }
 
 
+bool RDLogPlayLoadGateTest::CheckMacroAdvance(RDLogPlay *play,int line,
+                                             int next,int fd) const
+{
+  int reloads=0;
+  QEventLoop loop;
+  QObject::connect(play,&RDLogPlay::reloaded,&loop,[&]() { ++reloads; });
+  QObject::connect(play->play_macro_deck,SIGNAL(finished()),
+                   &loop,SLOT(quit()));
+  readCommands(fd);
+  play->logLine(next)->setTransType(RDLogLine::Segue);
+  if(!StartMacro(play,line,next,10)) {
+    return false;
+  }
+  play->refresh();
+  QTimer::singleShot(2000,&loop,SLOT(quit()));
+  loop.exec();
+  QCoreApplication::processEvents();
+  if(!require(!play->play_macro_running&&(reloads==0)&&
+              (play->play_pending_loads.size()==1)&&
+              (play->play_pending_loads.first().line==next),
+              "macro refresh cancelled the incoming cart")) {
+    return false;
+  }
+
+  // Keep CAE waiting across another refresh, then acknowledge the load.
+  unsigned serial=play->play_pending_loads.firstKey();
+  play->refresh();
+  QCoreApplication::processEvents();
+  QString commands=readCommands(fd);
+  if(!require((reloads==0)&&play->play_pending_loads.contains(serial)&&
+              (commands.count("LP ")==1)&&!commands.contains("UP ")&&
+              !commands.contains("PY "),"refresh interrupted a pending LP")) {
+    return false;
+  }
+  QString reply=QString::asprintf("LP %u 0 0 TEST +",serial);
+  rda->cae()->DispatchCommand(reply);
+  rda->cae()->DispatchCommand(reply);
+  QCoreApplication::processEvents();
+  commands=readCommands(fd);
+  if(!require((reloads==1)&&!play->play_refresh_pending&&
+              play->play_pending_loads.isEmpty()&&
+              (play->logLine(next)->status()==RDLogLine::Playing)&&
+              (commands.count(QString::asprintf("PY %u ",serial))==1)&&
+              !commands.contains("UP ")&&!commands.contains("SP "),
+              "deferred refresh did not preserve one audio start")) {
+    return false;
+  }
+  play->Stopped(next);
+  play->load();
+  return true;
+}
+
+
+bool RDLogPlayLoadGateTest::CheckAbandonedLoad(RDLogPlay *play,int line,
+                                              int next,int fd) const
+{
+  for(int scenario=0;scenario<4;scenario++) {
+    int reloads=0;
+    QObject scope;
+    QObject::connect(play,&RDLogPlay::reloaded,&scope,[&]() { ++reloads; });
+    play->makeNext(next);
+    if(!require(play->StartEvent(next,RDLogLine::Play,0,
+                                 RDLogLine::StartManual)&&
+                (play->play_pending_loads.size()==1),"missing pending LP")) {
+      return false;
+    }
+    unsigned serial=play->play_pending_loads.firstKey();
+    readCommands(fd);
+    play->refresh();
+    if(!require((reloads==0)&&play->play_refresh_pending,
+                "refresh bypassed a pending load")) {
+      return false;
+    }
+    switch(scenario) {
+    case 0:
+      play->playLoadFailedData(serial);
+      break;
+
+    case 1:
+      play->playLoadTimeoutData(serial);
+      break;
+
+    case 2:
+      play->makeNext(line);
+      break;
+
+    case 3:
+      play->caeConnectionData(false);
+      break;
+    }
+    QCoreApplication::processEvents();
+    play->playLoadedData(serial);
+    if(!require((reloads==1)&&!play->play_refresh_pending&&
+                play->play_pending_loads.isEmpty()&&!play->running()&&
+                !readCommands(fd).contains("PY ")&&
+                ((scenario!=2)||(play->nextLine()==line)),
+                "abandoned LP blocked refresh or started stale audio")) {
+      return false;
+    }
+    play->load();
+  }
+  return true;
+}
+
+
 int RDLogPlayLoadGateTest::run()
 {
   const char *test_database=getenv("RD_TEST_DATABASE");
@@ -433,7 +540,9 @@ int RDLogPlayLoadGateTest::run()
     if(target<0) {
       continue;
     }
-    if(!CheckStoppedMacro(&play,current,target)) {
+    if(!CheckStoppedMacro(&play,current,target)||
+       !CheckMacroAdvance(&play,current,target,cae_fds[1])||
+       !CheckAbandonedLoad(&play,current,target,cae_fds[1])) {
       return 1;
     }
     RDLogLine target_copy=*play.logLine(target);
