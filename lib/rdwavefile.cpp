@@ -2140,7 +2140,7 @@ void RDWaveFile::setRdxlContents(const QString &xml)
   // Make sure that the RDXL chunk is of even length.
   // (To avoid goosing a bug in CoolEdit Pro 2003).
   //
-  if((rdxl_contents.length()%2)!=0) {
+  if((rdxl_contents.toUtf8().size()%2)!=0) {
     rdxl_contents+=" ";
   }
 }
@@ -2580,16 +2580,17 @@ void RDWaveFile::WriteChunk(int fd,const char *cname,unsigned char *buf,
 void RDWaveFile::WriteChunk(int fd,const char *cname,const QString &contents)
 {
   unsigned char size_buf[4];
-  size_buf[0]=contents.toUtf8().length()&0xff;
-  size_buf[1]=(contents.toUtf8().length()>>8)&0xff;
-  size_buf[2]=(contents.toUtf8().length()>>16)&0xff;
-  size_buf[3]=(contents.toUtf8().length()>>24)&0xff;
+  QByteArray data=contents.toUtf8();
+  size_buf[0]=data.size()&0xff;
+  size_buf[1]=(data.size()>>8)&0xff;
+  size_buf[2]=(data.size()>>16)&0xff;
+  size_buf[3]=(data.size()>>24)&0xff;
 
   lseek(fd,0,SEEK_END);
   CheckExitCode("RDWaveFile::WriteChunk()",write(fd,cname,4));
   CheckExitCode("RDWaveFile::WriteChunk()",write(fd,size_buf,4));
   CheckExitCode("RDWaveFile::WriteChunk()",
-		write(fd,contents.toUtf8(),contents.toUtf8().length()));
+		write(fd,data.constData(),data.size()));
 }
 
 
