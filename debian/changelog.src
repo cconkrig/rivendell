@@ -1,3 +1,13 @@
+rivendell (@VERSION@-7) unstable; urgency=high
+
+  * Preserve pending audio and macro playback across log edits and refreshes.
+  * Publish complete logs and detect separate saves in the same second.
+  * Refresh Select Log and correct segue estimates and multi-cut averages.
+  * Align Unicode WAVE metadata and support both EditCart async spellings.
+  * Include local playout, log editor, Web API and audio regressions.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
 rivendell (@VERSION@-6) unstable; urgency=high
 
   * Stop stale playback position updates when reusing an audio deck.

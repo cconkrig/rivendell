@@ -23,7 +23,9 @@ LIBS = -L$(top_srcdir)/lib -L$(top_srcdir)/rdhpi
 MOC = @QT_MOC@
 
 TESTS = voicetrack_transition_test rdcae_protocol_test rdlogplay_load_gate_test scheduler_generation_test scheduler_rotation_test ogg_audio_regression_test.sh
-TESTS += timed_pad_test
+TESTS += timed_pad_test log_update_test
+TEST_EXTENSIONS = .sh
+SH_LOG_COMPILER = $(SHELL)
 
 # The dependency for qt's Meta Object Compiler (moc)
 moc_%.cpp:	%.h
@@ -75,6 +77,7 @@ noinst_PROGRAMS = timed_pad_integration_test\
                   play_deck_reuse_audio_test\
                   rdcae_protocol_test\
                   rdlogplay_load_gate_test\
+                  log_update_test\
                   scheduler_generation_benchmark\
                   scheduler_rotation_test\
                   scheduler_generation_test
@@ -221,6 +224,14 @@ rdcae_protocol_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIB
 dist_rdlogplay_load_gate_test_SOURCES = rdlogplay_load_gate_test.cpp
 rdlogplay_load_gate_test_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
 
+dist_log_update_test_SOURCES = log_update_test.cpp log_update_test.h\
+                               ../rdairplay/list_logs.cpp
+nodist_log_update_test_SOURCES = moc_list_logs.cpp
+log_update_test_LDADD = $(rdlogplay_load_gate_test_LDADD)
+
+moc_list_logs.cpp: ../rdairplay/list_logs.h
+	$(MOC) $< -o $@
+
 dist_scheduler_generation_benchmark_SOURCES = scheduler_generation_benchmark.cpp
 scheduler_generation_benchmark_CPPFLAGS = $(AM_CPPFLAGS) -DRD_BENCHMARK_GENERATION_CONTEXT
 scheduler_generation_benchmark_LDADD = @LIB_RDLIBS@ @LIBVORBIS@ @QT5_LIBS@ @MUSICBRAINZ_LIBS@ @IMAGEMAGICK_LIBS@
@@ -233,6 +244,7 @@ scheduler_rotation_test_LDADD = @QT5_LIBS@
 
 EXTRA_DIST = rivendell_standard.txt\
              run_play_deck_position.py\
+             check_log_updates.py\
              timed_pad_editor_preview.cpp\
              timed_pad_screens.cpp\
              run_timed_pad_standalone.sh\

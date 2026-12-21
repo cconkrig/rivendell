@@ -25238,3 +25238,17 @@
 	  in 'RDLogPlay'. Discard pending refreshes when replacing the log.
 	* Fixed a deferred log refresh canceling the next audio cart while
 	  RDAirPlay waited for the audio engine to load it.
+	* Kept pending audio and running macros on their own log lines
+	  across insertions, moves and removals in 'RDLogPlay'.
+	* Published the log modification time after saving all rows and
+	  used the physical row IDs to detect saves within the same second.
+	* Refreshed the RDAirPlay Select Log list when reopening it
+	  (Chris Conkright, upstream PR #999).
+	* Fixed estimated segue times and average segue and hook lengths
+	  for multi-cut carts. Offered recalculation during a full database
+	  check (Luigino Bracci, upstream PR #1052).
+	* Padded WAVE RDXL chunks by UTF-8 byte length (Luigino Bracci,
+	  upstream PR #1053).
+	* Accepted ASYNCHRONOUS and the historical ASYNCRONOUS spelling
+	  in EditCart (Florent Peyraud, upstream PR #1066).
+	* Prepared the Debian package set for 4.5.0-cybercomp-7.

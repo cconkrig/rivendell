@@ -21,7 +21,7 @@ if '--inside' not in sys.argv:
     result=sp.run(['unshare','--mount','--net','--ipc','--pid','--fork',
         '--mount-proc','--propagation','private',sys.executable,__file__,
         str(build),'--inside',
-        *(['--audio'] if '--audio' in sys.argv else [])],env=env)
+        *[arg for arg in ('--audio','--updates') if arg in sys.argv]],env=env)
     raise SystemExit(result.returncode)
 parent_netns=os.environ['RD_POSITION_PARENT_NETNS']
 assert os.readlink('/proc/self/ns/net')!=parent_netns
@@ -115,6 +115,10 @@ try:
                  'timed_pad_test'):
         result=sp.run([str(build/'tests'/test)],env=env)
         results.append((test,result.returncode))
+    if '--updates' in sys.argv:
+        from check_log_updates import check_updates
+        check_updates(build,work,env,sql)
+        results.append(('log_update_test',0))
     if '--audio' in sys.argv:
         audio_processes=[]
         handles=[]
