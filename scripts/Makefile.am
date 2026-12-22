@@ -48,6 +48,7 @@ EXTRA_DIST = crc-unity4k.sh\
              rd_mysql_enable_host.sh\
              rd_restore_system.sh\
              rdmemcheck.sh\
+             rivendell_cutover.py\
              sage_endec_rwt.sh\
              start_rd\
              start_traverso.sh\

@@ -25252,3 +25252,9 @@
 	* Accepted ASYNCHRONOUS and the historical ASYNCRONOUS spelling
 	  in EditCart (Florent Peyraud, upstream PR #1066).
 	* Prepared the Debian package set for 4.5.0-cybercomp-7.
+
+2026-12-22
+	* Wait for the replacement CAE, RIPC and JACK playout ports before
+	  launching RDAirPlay in 'scripts/rivendell_cutover.py'.
+	* Match the stopped log to a fresh finish even when the deck
+	  serial resets, and verify the queued event before resuming.

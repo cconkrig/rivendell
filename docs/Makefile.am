@@ -27,6 +27,8 @@ SUBDIRS = $(DOCBOOK_AM_OPT) examples\
           misc\
           tables
 
+EXTRA_DIST = cybercomp-cutover.md
+
 CLEANFILES = *~
 MAINTAINERCLEANFILES = *~\
                        aclocal.m4\

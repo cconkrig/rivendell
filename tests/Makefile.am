@@ -23,9 +23,10 @@ LIBS = -L$(top_srcdir)/lib -L$(top_srcdir)/rdhpi
 MOC = @QT_MOC@
 
 TESTS = voicetrack_transition_test rdcae_protocol_test rdlogplay_load_gate_test scheduler_generation_test scheduler_rotation_test ogg_audio_regression_test.sh
-TESTS += timed_pad_test log_update_test
-TEST_EXTENSIONS = .sh
+TESTS += timed_pad_test log_update_test rivendell_cutover_test.py
+TEST_EXTENSIONS = .sh .py
 SH_LOG_COMPILER = $(SHELL)
+PY_LOG_COMPILER = python3 -B
 
 # The dependency for qt's Meta Object Compiler (moc)
 moc_%.cpp:	%.h
@@ -243,6 +244,7 @@ dist_scheduler_rotation_test_SOURCES = scheduler_rotation_test.cpp ../lib/rdsche
 scheduler_rotation_test_LDADD = @QT5_LIBS@
 
 EXTRA_DIST = rivendell_standard.txt\
+             rivendell_cutover_test.py\
              run_play_deck_position.py\
              check_log_updates.py\
              timed_pad_editor_preview.cpp\
