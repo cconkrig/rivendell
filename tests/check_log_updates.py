@@ -123,6 +123,7 @@ def check_save(post, sql, query):
                     LINK_EMBEDDED=0, EXT_START_TIME='', EXT_CART_NAME='',
                     EXT_DATA='', EXT_EVENT_ID='', EXT_ANNC_TYPE='')
         fields.update({f'LINE{i}_{key}': val for key, val in line.items()})
+    fields['LINE0_SEGUE_GAIN'] = 0
     stamp = "select MODIFIED_DATETIME from LOGS where NAME='save-fixture'"
     count = "select count(*) from LOG_LINES where LOG_NAME='save-fixture'"
     for n in (2, 1):
@@ -135,6 +136,9 @@ def check_save(post, sql, query):
             "MODIFIED_DATETIME='2001-01-01' where NAME='save-fixture';", True)
         post(28, LINE_QUANTITY=n, **fields)
         assert query(count) == str(n)
+        assert query("select group_concat(SEGUE_GAIN order by COUNT) "
+                     "from LOG_LINES where LOG_NAME='save-fixture'") == (
+                         '0,-3000' if n == 2 else '0')
         assert query('select count(*) from SAVE_OBSERVER '
                      "where STAMP='2001-01-01'") == str(n)
         assert query(stamp) > '2001-01-01 00:00:00'

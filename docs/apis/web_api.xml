@@ -3819,6 +3819,18 @@
 	</row>
  	<row>
 	  <entry>
+	    LINE<replaceable>num</replaceable>_SEGUE_GAIN
+	  </entry>
+	  <entry>
+	    Log segue gain in hundredths of a dB. Zero disables the
+	    segue fade for this entry.
+	  </entry>
+	  <entry>
+	    Optional. Integer from -3000 to 0. Defaults to -3000.
+	  </entry>
+	</row>
+	<row>
+	  <entry>
 	    LINE<replaceable>num</replaceable>_FADEUP_POINT
 	  </entry>
 	  <entry>

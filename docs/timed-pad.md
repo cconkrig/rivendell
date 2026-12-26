@@ -3,7 +3,7 @@
 This feature uses CyberComp tables independent of Rivendell's schema number.
 Rivendell remains at schema 377. Run `sudo rddbmgr --modify` before starting
 the updated applications; it creates `CYBERCOMP_VERSION` with one `DB` value
-(2 after scheduler rotation and timed PAD), plus their data tables.
+(3 after rotation, timed PAD and automatic segue fade), plus their data tables.
 The command is idempotent. Back up the database
 before deployment. Future upstream schema migrations can advance VERSION.DB
 without consuming the CyberComp version number. Older upstream binaries ignore

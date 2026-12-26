@@ -1197,6 +1197,12 @@ bool RDStation::create(const QString &name,QString *err_msg,
     }
     delete q;
 
+    sql=QString("insert into `CYBERCOMP_AIRPLAY` ")+
+      "(`STATION`,`AUTO_SEGUE_FADE`) select '"+RDEscapeString(name)+
+      "',`AUTO_SEGUE_FADE` from `CYBERCOMP_AIRPLAY` "+
+      "where `STATION`='"+RDEscapeString(exemplar)+"'";
+    RDSqlQuery::apply(sql);
+
     sql=QString("select ")+
       "`INSTANCE`,"+          // 00
       "`CARD`,"+              // 01
@@ -1889,6 +1895,10 @@ void RDStation::remove(const QString &name)
     "`STATION_NAME`='"+RDEscapeString(name)+"'";
   RDSqlQuery::apply(sql);
   
+  sql=QString("delete from `CYBERCOMP_AIRPLAY` where ")+
+    "`STATION`='"+RDEscapeString(name)+"'";
+  RDSqlQuery::apply(sql);
+
   sql=QString("delete from `RDAIRPLAY` where ")+
     "`STATION`='"+RDEscapeString(name)+"'";
   RDSqlQuery::apply(sql);

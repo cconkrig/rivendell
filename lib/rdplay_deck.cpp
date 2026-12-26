@@ -590,6 +590,14 @@ void RDPlayDeck::stop()
 }
 
 
+void RDPlayDeck::stopWithFade(int interval)
+{
+  // A later library fade-down must not replace the shorter segue fade.
+  play_fade_timer->stop();
+  stop(interval);
+}
+
+
 void RDPlayDeck::stop(int interval,int gain)
 {
   int level;

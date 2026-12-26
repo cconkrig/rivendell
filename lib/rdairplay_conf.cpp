@@ -337,6 +337,31 @@ void RDAirPlayConf::setSegueLength(int len) const
 }
 
 
+int RDAirPlayConf::automaticSegueFade() const
+{
+  QString sql=QString("select `AUTO_SEGUE_FADE` from `CYBERCOMP_AIRPLAY` ")+
+    "where `STATION`='"+RDEscapeString(air_station)+"'";
+  RDSqlQuery q(sql,false);
+  bool ok=false;
+  int msecs=q.first()?q.value(0).toInt(&ok):0;
+  return ok&&(msecs>=0)?msecs:1500;
+}
+
+
+bool RDAirPlayConf::setAutomaticSegueFade(int msecs,QString *err_msg) const
+{
+  if(msecs<0) {
+    *err_msg=QObject::tr("Invalid automatic segue fade.");
+    return false;
+  }
+  QString sql=QString("insert into `CYBERCOMP_AIRPLAY` set ")+
+    "`STATION`='"+RDEscapeString(air_station)+"',"+
+    QString::asprintf("`AUTO_SEGUE_FADE`=%d ",msecs)+
+    "on duplicate key update `AUTO_SEGUE_FADE`=values(`AUTO_SEGUE_FADE`)";
+  return RDSqlQuery::apply(sql,err_msg);
+}
+
+
 int RDAirPlayConf::transLength() const
 {
   return RDGetSqlValue(air_tablename,"ID",air_id,"TRANS_LENGTH").toInt();

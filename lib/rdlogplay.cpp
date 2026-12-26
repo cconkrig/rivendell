@@ -48,6 +48,7 @@ RDLogPlay::RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *paren
   play_event_player=player;
   play_onair_flag=false;
   play_trans_length=rda->airplayConf()->transLength()+1;
+  play_auto_segue_fade=rda->airplayConf()->automaticSegueFade();
   play_duck_volume_port1=0;
   play_duck_volume_port2=0;
   play_start_next=false;
@@ -2002,8 +2003,27 @@ QColor RDLogPlay::rowBackgroundColor(int row,RDLogLine *ll) const
 }
 
 
+namespace {
+// Check only the two edges of this transition. A song mixed into an
+// earlier voice track can still have an ordinary segue out.
+bool AutomaticFade(const RDLogLine *out,const RDLogLine *in)
+{
+  return (out->source()!=RDLogLine::Tracker)&&
+    (in->source()!=RDLogLine::Tracker)&&!in->hasCustomTransition()&&
+    (out->segueGain()<0)&&(out->duckDownGain()==0)&&(in->duckUpGain()==0)&&
+    (out->segueStartPoint(RDLogLine::LogPointer)<0)&&
+    (out->segueEndPoint(RDLogLine::LogPointer)<0)&&
+    (out->endPoint(RDLogLine::LogPointer)<0)&&
+    (out->fadedownPoint(RDLogLine::LogPointer)<0)&&
+    (in->startPoint(RDLogLine::LogPointer)<0)&&
+    (in->fadeupPoint(RDLogLine::LogPointer)<0);
+}
+}
+
+
 void RDLogPlay::TransitionRunningEvents(RDLogLine::TransType trans_type,
-					int trans_length)
+                                        int trans_length,
+                                        const RDLogLine *auto_next)
 {
   int lines[TRANSPORT_QUANTITY];
   int running;
@@ -2031,7 +2051,14 @@ void RDLogPlay::TransitionRunningEvents(RDLogLine::TransType trans_type,
        (running_logline->cartType()==RDCart::Audio)) {
       if(running_logline->playDeck()!=NULL) {
 	running_logline->setStatus(RDLogLine::Finishing);
-	((RDPlayDeck *)running_logline->playDeck())->stop(trans_length);
+	RDPlayDeck *deck=(RDPlayDeck *)running_logline->playDeck();
+	if((auto_next!=NULL)&&AutomaticFade(running_logline,auto_next)&&
+	   (play_auto_segue_fade<trans_length)) {
+	  deck->stopWithFade(play_auto_segue_fade);
+	}
+	else {
+	  deck->stop(trans_length);
+	}
       }
     }
     if(((trans_type==RDLogLine::Play)||
@@ -2408,7 +2435,11 @@ bool RDLogPlay::StartLoadedAudioEvent(unsigned serial)
       }
     }
   }
-  TransitionRunningEvents(pending.trans_type,transition_length);
+  const RDLogLine *auto_next=NULL;
+  if(pending.source==RDLogLine::StartSegue) {
+    auto_next=logline;
+  }
+  TransitionRunningEvents(pending.trans_type,transition_length,auto_next);
   emit modified(pending.line);
   logline->setCutNumber(playdeck->cut()->cutNumber());
   logline->setEvergreen(playdeck->cut()->evergreen());

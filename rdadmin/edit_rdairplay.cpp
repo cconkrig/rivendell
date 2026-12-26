@@ -468,53 +468,70 @@ EditRDAirPlay::EditRDAirPlay(RDStation *station,RDStation *cae_station,
   // Segue Length
   //
   air_segue_edit=new QLineEdit(this);
-  air_segue_edit->setGeometry(895,32,50,20);
+  air_segue_edit->setGeometry(895,30,50,20);
   air_segue_label=new QLabel(tr("Manual Segue:"),this);
   air_segue_label->setFont(subLabelFont());
-  air_segue_label->setGeometry(790,32,100,20);
+  air_segue_label->setGeometry(790,30,100,20);
   air_segue_label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
   air_segue_unit=new QLabel(tr("msecs"),this);
   air_segue_unit->setFont(subLabelFont());
-  air_segue_unit->setGeometry(950,32,40,20);
+  air_segue_unit->setGeometry(950,30,40,20);
   air_segue_unit->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
   
   //
   // Forced Transition Length
   //
   air_trans_edit=new QLineEdit(this);
-  air_trans_edit->setGeometry(895,54,50,20);
+  air_trans_edit->setGeometry(895,51,50,20);
   air_trans_label=new QLabel(tr("Forced Segue:"),this);
   air_trans_label->setFont(subLabelFont());
-  air_trans_label->setGeometry(790,54,100,20);
+  air_trans_label->setGeometry(790,51,100,20);
   air_trans_label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
   air_trans_unit=new QLabel(tr("msecs"),this);
   air_trans_unit->setFont(subLabelFont());
-  air_trans_unit->setGeometry(950,54,40,20);
+  air_trans_unit->setGeometry(950,51,40,20);
   air_trans_unit->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
   
+  //
+  // Automatic Segue Fade
+  //
+  air_auto_segue_edit=new QLineEdit(this);
+  air_auto_segue_edit->setGeometry(895,72,50,20);
+  label=new QLabel(tr("Automatic Segue Fade:"),this);
+  label->setFont(subLabelFont());
+  label->setGeometry(740,72,150,20);
+  label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+  label->setBuddy(air_auto_segue_edit);
+  label=new QLabel(tr("msecs"),this);
+  label->setFont(subLabelFont());
+  label->setGeometry(950,72,40,20);
+  air_auto_segue_edit->setToolTip(
+    tr("Maximum automatic fade. Zero cuts immediately. "
+       "Voice tracks, custom mixes and No Fade are unchanged."));
+
   //
   // Pie Countdown Length
   //
   air_piecount_box=new QSpinBox(this);
-  air_piecount_box->setGeometry(895,76,50,20);
+  air_piecount_box->setGeometry(895,93,50,20);
   air_piecount_box->setRange(0,60);
   air_piecount_label=new QLabel(tr("Pie Counts Last:"),this);
   air_piecount_label->setFont(subLabelFont());
-  air_piecount_label->setGeometry(785,76,105,20);
+  air_piecount_label->setGeometry(785,93,105,20);
   air_piecount_label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
   air_piecount_unit=new QLabel(tr("secs"),this);
   air_piecount_unit->setFont(subLabelFont());
-  air_piecount_unit->setGeometry(950,76,40,20);
+  air_piecount_unit->setGeometry(950,93,40,20);
   air_piecount_unit->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
 
   //
   // Pie Countdown To
   //
   air_countto_box=new QComboBox(this);
-  air_countto_box->setGeometry(895,98,100,20);
+  air_countto_box->setGeometry(895,114,100,20);
   air_countto_label=new QLabel(tr("Pie Counts To:"),this);
   air_countto_label->setFont(subLabelFont());
-  air_countto_label->setGeometry(785,98,105,20);
+  air_countto_label->setGeometry(785,114,105,20);
   air_countto_label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
   air_countto_box->insertItem(0,tr("Cart End"));
   air_countto_box->insertItem(1,tr("Transition"));
@@ -523,10 +540,10 @@ EditRDAirPlay::EditRDAirPlay(RDStation *station,RDStation *cae_station,
   // Default Transition Type
   //
   air_default_transtype_box=new QComboBox(this);
-  air_default_transtype_box->setGeometry(895,120,100,20);
+  air_default_transtype_box->setGeometry(895,135,100,20);
   label=new QLabel(tr("Default Trans. Type:"),this);
   label->setFont(subLabelFont());
-  label->setGeometry(760,120,130,20);
+  label->setGeometry(760,135,130,20);
   label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
   air_default_transtype_box->insertItem(0,tr("Play"));
   air_default_transtype_box->insertItem(1,tr("Segue"));
@@ -536,11 +553,11 @@ EditRDAirPlay::EditRDAirPlay(RDStation *station,RDStation *cae_station,
   // Default Service
   //
   air_defaultsvc_box=new QComboBox(this);
-  air_defaultsvc_box->setGeometry(895,142,100,20);
+  air_defaultsvc_box->setGeometry(895,156,100,20);
   air_defaultsvc_box->setModel(air_service_model);
   label=new QLabel(tr("Default Service:"),this);
   label->setFont(subLabelFont());
-  label->setGeometry(760,142,130,20);
+  label->setGeometry(760,156,130,20);
   label->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
 
   //
@@ -971,6 +988,8 @@ EditRDAirPlay::EditRDAirPlay(RDStation *station,RDStation *cae_station,
   }
   air_segue_edit->setText(QString::asprintf("%d",air_conf->segueLength()));
   air_trans_edit->setText(QString::asprintf("%d",air_conf->transLength()));
+  air_auto_segue_edit->
+    setText(QString::number(air_conf->automaticSegueFade()));
   air_piecount_box->setValue(air_conf->pieCountLength()/1000);
   air_countto_box->setCurrentIndex(air_conf->pieEndPoint());
   air_default_transtype_box->setCurrentIndex(air_conf->defaultTransType());
@@ -1241,6 +1260,19 @@ void EditRDAirPlay::okData()
   if(!ok) {
     QMessageBox::warning(this,tr("Data Error"),
 			 tr("Invalid Forced Segue Length!"));
+    return;
+  }
+  int fade=air_auto_segue_edit->text().toInt(&ok);
+  if(!ok||(fade<0)) {
+    QMessageBox::warning(this,tr("Data Error"),
+                         tr("Enter a nonnegative automatic fade in msecs."));
+    air_auto_segue_edit->setFocus();
+    return;
+  }
+  QString error;
+  if(!air_conf->setAutomaticSegueFade(fade,&error)) {
+    QMessageBox::warning(this,tr("Database Error"),
+                         tr("Cannot save automatic segue fade.")+"\n"+error);
     return;
   }
   for(int i=0;i<RDAirPlayConf::LastChannel;i++) {

@@ -1508,6 +1508,16 @@
 	  starts while one or more other events are currently playing.
 	</para>
 	<para>
+	  <computeroutput>Automatic Segue Fade:</computeroutput> limits the
+	  outgoing fade on ordinary automatic audio segues. The default
+	  is 1500 milliseconds. A shorter marked overlap stays short.
+	  Zero stops the outgoing audio when the next cart starts.
+	  The segue start marker still determines when to start the next
+	  cart. Voice tracks, custom transitions, ducking and cuts or log
+	  entries marked <computeroutput>No Fade on Segue Out</computeroutput>
+	  keep their programmed overlaps. Restart RDAirPlay to load changes.
+	</para>
+	<para>
 	  The <computeroutput>Pie Counts Last:</computeroutput> field specifies
 	  when the pie widget begins its countdown, relative to the setting
 	  of the <computeroutput>Pie Counts To:</computeroutput> dropdown. If

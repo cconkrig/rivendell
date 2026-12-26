@@ -73,6 +73,7 @@ class RDPlayDeck : public QObject
   void clear();
   void reset();
   void cancelLoad();
+  void stopWithFade(int interval);
   QString dumpCutPoints() const;
 
  public slots:

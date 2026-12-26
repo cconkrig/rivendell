@@ -182,7 +182,8 @@ class RDLogPlay : public RDLogModel
 		  RDLogLine::StartSource src,int mport=-1,int duck_length=0);
   bool StartAudioEvent(int line);
   void TransitionRunningEvents(RDLogLine::TransType trans_type,
-			       int trans_length);
+                               int trans_length,
+                               const RDLogLine *auto_next=NULL);
   bool StartLoadedAudioEvent(unsigned serial);
   void CancelPendingPlayLoads(int line=-1);
   void RemapDecks(const std::function<int(int)> &map);
@@ -230,6 +231,7 @@ class RDLogPlay : public RDLogModel
   RDAirPlayConf::OpMode play_op_mode;
   int play_slot_id[LOGPLAY_MAX_PLAYS];
   int play_trans_length;
+  int play_auto_segue_fade;
   int play_next_line;
   int play_line_counter;
   bool play_start_next;

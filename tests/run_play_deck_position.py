@@ -83,6 +83,18 @@ try:
         ".* to 'position_test'@'127.0.0.1';")
     sp.run([str(build/'utils/rddbmgr/rddbmgr'),'--create',
             '--station-name=position-lab'],env=env,check=True)
+    def versions():
+        return sql("select VERSION.DB,CYBERCOMP_VERSION.DB from VERSION "
+                   "cross join CYBERCOMP_VERSION;",True).splitlines()[1:]
+    assert versions()==['377\t3']
+    sql("drop table CYBERCOMP_AIRPLAY;update CYBERCOMP_VERSION set DB=2;",True)
+    manager=[str(build/'utils/rddbmgr/rddbmgr'),'--modify']
+    sp.run(manager,env=env,check=True)
+    assert versions()==['377\t3']
+    sql("insert into CYBERCOMP_AIRPLAY values ('other-station',750);",True)
+    sp.run(manager,env=env,check=True)
+    saved=sql("select AUTO_SEGUE_FADE from CYBERCOMP_AIRPLAY;",True)
+    assert saved.splitlines()[1:]==['750']
     sql("update STATIONS set IPV4_ADDRESS='127.0.0.1',"
         "HTTP_STATION='localhost',CAE_STATION='localhost' "
         "where NAME='position-lab';"

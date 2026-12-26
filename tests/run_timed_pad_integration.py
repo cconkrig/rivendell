@@ -76,7 +76,7 @@ def timed_columns():
                "'TIMED_PAD_ENABLED')", True).stdout.strip()
 assert timed_columns() == '3'
 assert sql(f'select DB from `{database}`.CYBERCOMP_VERSION',
-           True).stdout.strip() == '2'
+           True).stdout.strip() == '3'
 assert sql(f'select count(*) from `{database}`.CYBERCOMP_VERSION',
            True).stdout.strip() == '1'
 assert sql("select count(*) from information_schema.TABLES where "
@@ -91,17 +91,17 @@ manager('--modify', '--set-schema=377')
 assert sql(f'select DB from `{database}`.VERSION', True).stdout.strip() == '377'
 assert timed_columns() == '3'
 assert sql(f'select DB from `{database}`.CYBERCOMP_VERSION',
-           True).stdout.strip() == '2'
+           True).stdout.strip() == '3'
 assert original_carts == sql(f'select count(*) from `{database}`.CART', True).stdout
 sql(f'update `{database}`.CYBERCOMP_VERSION set DB=1')
 manager('--modify')
 assert sql(f'select DB from `{database}`.CYBERCOMP_VERSION',
-           True).stdout.strip() == '2'
-sql(f'update `{database}`.CYBERCOMP_VERSION set DB=3')
+           True).stdout.strip() == '3'
+sql(f'update `{database}`.CYBERCOMP_VERSION set DB=4')
 future = subprocess.run([str(build / 'utils/rddbmgr/rddbmgr'), '--modify'],
                         env=env, text=True, capture_output=True)
 assert future.returncode != 0 and 'unsupported CyberComp' in future.stderr
-sql(f'update `{database}`.CYBERCOMP_VERSION set DB=2')
+sql(f'update `{database}`.CYBERCOMP_VERSION set DB=3')
 print('Separate CyberComp migration and repeat modify passed', flush=True)
 sql(f"update `{database}`.STATIONS set HTTP_STATION='timed-pad-test',IPV4_ADDRESS='127.77.0.1' "
     "where NAME='timed-pad-test'")

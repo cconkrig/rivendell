@@ -92,6 +92,7 @@ class EditRDAirPlay : public RDDialog
   QLineEdit *air_segue_edit;
   QLabel *air_trans_label;
   QLineEdit *air_trans_edit;
+  QLineEdit *air_auto_segue_edit;
   QLabel *air_trans_unit;
   QLabel *air_piecount_label;
   QSpinBox *air_piecount_box;

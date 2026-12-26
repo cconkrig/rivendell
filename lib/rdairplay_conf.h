@@ -85,6 +85,8 @@ class RDAirPlayConf
   void setStopGpoLine(Channel chan,int line) const;
   int segueLength() const;
   void setSegueLength(int len) const;
+  int automaticSegueFade() const;
+  bool setAutomaticSegueFade(int msecs,QString *err_msg) const;
   int transLength() const;
   void setTransLength(int len) const;
   RDAirPlayConf::OpModeStyle opModeStyle() const;

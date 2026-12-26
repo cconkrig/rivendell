@@ -108,7 +108,8 @@ suffix minimize accidental naming collisions; absolute future uniqueness
 cannot be guaranteed.
 
 `CYBERCOMP_VERSION.DB` tracks one CyberComp schema number: scheduler rotation
-is migration 1 and timed PAD is migration 2. The per-service `FORMAT_VERSION`
+is migration 1, timed PAD is migration 2 and automatic segue fade is
+migration 3. The per-service `FORMAT_VERSION`
 below identifies the stored JSON format; it is not a schema version.
 
 The single table has `SERVICE_NAME` as its primary key, `FORMAT_VERSION` (1),

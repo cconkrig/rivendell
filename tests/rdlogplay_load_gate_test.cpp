@@ -34,6 +34,7 @@ class RDLogPlayLoadGateTest
   bool CheckAbandonedLoad(RDLogPlay *play,int line,int next,int fd) const;
   bool CheckEdits(RDLogPlay *play,int fd) const;
   bool CheckSaves(RDLogPlay *play) const;
+  bool CheckFades(RDLogPlay *play,int fd) const;
 };
 
 bool RDLogPlayLoadGateTest::require(bool condition,const char *message) const
@@ -600,6 +601,138 @@ bool RDLogPlayLoadGateTest::CheckSaves(RDLogPlay *play) const
 }
 
 
+bool RDLogPlayLoadGateTest::CheckFades(RDLogPlay *play,int fd) const
+{
+  RDAirPlayConf *conf=rda->airplayConf();
+  QString error;
+  if(!require(play->play_auto_segue_fade==1500,"default fade")||
+     !conf->setAutomaticSegueFade(725,&error)||
+     !require(conf->automaticSegueFade()==725,"saved fade")||
+     !require(!conf->setAutomaticSegueFade(-1,&error),"negative fade")||
+     !conf->setAutomaticSegueFade(1500,&error)) {
+    return false;
+  }
+
+  const int first=play->lineCount();
+  const RDLogLine song=*play->logLine(0);
+  play->RDLogModel::insert(first,2);
+  for(int test=0;test<15;test++) {
+    RDLogLine *out=play->logLine(first);
+    RDLogLine *in=play->logLine(first+1);
+    for(int i=0;i<2;i++) {
+      RDLogLine *line=play->logLine(first+i);
+      *line=song;
+      line->setId(950000+i);
+      line->setPlayDeck(NULL);
+      line->setStatus(RDLogLine::Scheduled);
+      line->setSource(RDLogLine::Music);
+      line->setTransType(RDLogLine::Segue);
+      line->setHasCustomTransition(false);
+      line->setSegueGain(RD_FADE_DEPTH);
+    }
+    RDLogLine::StartSource source=RDLogLine::StartSegue;
+    int tail=16680;
+    int expected=tail;
+    play->play_auto_segue_fade=1500;
+    switch(test) {
+    case 0:
+      expected=1500;
+      break;
+    case 1:
+      expected=tail=650;
+      break;
+    case 2:
+      out->setSource(RDLogLine::Tracker);
+      break;
+    case 3:
+      in->setSource(RDLogLine::Tracker);
+      break;
+    case 4:
+      out->setSegueStartPoint(200000,RDLogLine::LogPointer);
+      break;
+    case 5:
+      in->setFadeupPoint(8500,RDLogLine::LogPointer);
+      break;
+    case 6:
+      out->setDuckDownGain(-1200);
+      break;
+    case 7:
+      in->setDuckUpGain(-1200);
+      break;
+    case 8:
+      out->setSegueGain(0);
+      break;
+    case 9:
+      source=RDLogLine::StartManual;
+      break;
+    case 10:
+      source=RDLogLine::StartTime;
+      break;
+    case 11:
+      expected=play->play_auto_segue_fade=725;
+      break;
+    case 12:
+      expected=play->play_auto_segue_fade=0;
+      break;
+    case 13:
+      out->setFadedownPoint(224000,RDLogLine::LogPointer);
+      break;
+    case 14:
+      in->setHasCustomTransition(true);
+      break;
+    }
+    play->makeNext(first);
+    if(!play->StartEvent(first,RDLogLine::Play,0,RDLogLine::StartManual)) {
+      return false;
+    }
+    unsigned serial=play->play_pending_loads.firstKey();
+    play->playLoadedData(serial);
+    RDPlayDeck *deck=(RDPlayDeck *)out->playDeck();
+    deck->play_fade_timer->start(1000);
+    readCommands(fd);
+    if(!play->StartEvent(first+1,RDLogLine::Segue,tail,source,-1,tail)) {
+      return false;
+    }
+    if(!require(!deck->play_stop_timer->isActive(),"fade before CAE load")) {
+      return false;
+    }
+    play->playLoadedData(play->play_pending_loads.firstKey());
+    QString commands=readCommands(fd);
+    QString fade=QString::asprintf("FV %u ",serial);
+    bool valid=expected==0?
+      commands.contains(QString::asprintf("SP %u!",serial)):
+      (deck->play_stop_timer->isActive()&&
+       (deck->play_stop_timer->interval()==expected));
+    if(test==8) {
+      valid=valid&&!commands.contains(fade);
+    }
+    if((test==0)||(test==1)||(test==11)) {
+      valid=valid&&commands.contains(fade+
+        QString::asprintf("-3000 %d!",expected));
+    }
+    if(expected<tail) {
+      valid=valid&&!deck->play_fade_timer->isActive();
+    }
+    if(!valid) {
+      fprintf(stderr,"fade case %d expected %d, got %d: %s\n",test,
+              expected,deck->play_stop_timer->interval(),
+              commands.toUtf8().constData());
+      return false;
+    }
+    for(int i=0;i<2;i++) {
+      RDLogLine *line=play->logLine(first+i);
+      play->FreePlayDeck((RDPlayDeck *)line->playDeck());
+      line->setPlayDeck(NULL);
+      line->setStatus(RDLogLine::Finished);
+    }
+  }
+  play->play_auto_segue_fade=1500;
+  play->remove(first,2,false);
+  play->load();
+  return true;
+}
+
+
 int RDLogPlayLoadGateTest::run()
 {
   const char *test_database=getenv("RD_TEST_DATABASE");
@@ -675,7 +808,8 @@ int RDLogPlayLoadGateTest::run()
     }
     if((qgetenv("RD_TEST_DATABASE")=="rivendell_test_position")&&
        (play.logName()=="position-fixture")&&
-       (!CheckEdits(&play,cae_fds[1])||!CheckSaves(&play))) {
+       (!CheckEdits(&play,cae_fds[1])||!CheckSaves(&play)||
+        !CheckFades(&play,cae_fds[1]))) {
       return 1;
     }
     if(!CheckStoppedMacro(&play,current,target)||

@@ -1179,6 +1179,7 @@ QStringList MainObject::GetCanonicalTables(int schema) const
       tables.push_back("RDX_9F3A2D71_SCHED_ROTATION");
       tables.push_back("CYBERCOMP_VERSION");
       tables.push_back("CYBERCOMP_TIMED_PAD");
+      tables.push_back("CYBERCOMP_AIRPLAY");
     }
     tables.push_back("CLIPBOARD");
     tables.push_back("CLOCKS");

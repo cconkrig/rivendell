@@ -59,7 +59,7 @@ bool MainObject::MigrateCyberComp(QString *err_msg)
       return false;
     }
   }
-  if(current<0||current>2) {
+  if(current<0||current>3) {
     *err_msg="unsupported CyberComp schema version";
     return false;
   }
@@ -78,8 +78,29 @@ bool MainObject::MigrateCyberComp(QString *err_msg)
     return false;
   }
   if(current==1) {
-    return RDSqlQuery::apply("update `CYBERCOMP_VERSION` set `DB`=2 "
-                             "where `DB`=1",err_msg);
+    if(!RDSqlQuery::apply("update `CYBERCOMP_VERSION` set `DB`=2 "
+                          "where `DB`=1",err_msg)) {
+      return false;
+    }
+    current=2;
+  }
+
+  const QString airplay="create table if not exists `CYBERCOMP_AIRPLAY` ("
+    "`STATION` char(64) not null primary key,"
+    "`AUTO_SEGUE_FADE` int not null default 1500) "
+    "engine=InnoDB default charset=utf8mb4";
+  if(!RDSqlQuery::apply(airplay,err_msg)) {
+    return false;
+  }
+  RDSqlQuery columns("select `STATION`,`AUTO_SEGUE_FADE` "
+                     "from `CYBERCOMP_AIRPLAY` limit 0",false);
+  if(!columns.isActive()) {
+    *err_msg="invalid CyberComp airplay table: "+columns.lastError().text();
+    return false;
+  }
+  if(current==2) {
+    return RDSqlQuery::apply("update `CYBERCOMP_VERSION` set `DB`=3 "
+                             "where `DB`=2",err_msg);
   }
   return true;
 }

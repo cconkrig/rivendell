@@ -382,6 +382,15 @@ void Xport::SaveLog()
     }
     ll->setSegueEndPoint(integer1,RDLogLine::LogPointer);
 
+    if(xport_post->getValue(line+"_SEGUE_GAIN",&str)) {
+      bool ok=false;
+      int gain=str.toInt(&ok);
+      if(!ok||(gain>0)||(gain<RD_FADE_DEPTH)) {
+        XmlExit("Invalid "+line+"_SEGUE_GAIN",400,"logs.cpp",LINE_NUMBER);
+      }
+      ll->setSegueGain(gain);
+    }
+
     if(!xport_post->getValue(line+"_FADEUP_POINT",&integer1)) {
       XmlExit("Missing "+line+"_FADEUP_POINT",400,"logs.cpp",LINE_NUMBER);
     }
