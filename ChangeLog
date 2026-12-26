@@ -25267,3 +25267,4 @@
 	  clock rules in the generation report.
 	* Passed the airdate to the scheduler benchmark and counted rule
 	  exceptions separately from rotation reuse details.
+	* Prepared the Debian package set for 4.5.0-cybercomp-8.

@@ -1,3 +1,10 @@
+rivendell (@VERSION@-8) unstable; urgency=medium
+
+  * Match title separation by artist and title.
+  * Reduce forced reuses and report blocked carts and clock rules.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
 rivendell (@VERSION@-7) unstable; urgency=high
 
   * Preserve pending audio and macro playback across log edits and refreshes.
