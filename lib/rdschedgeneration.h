@@ -73,7 +73,10 @@ class RDSchedGeneration
   int nextStackId() const;
   unsigned selectCart(const QString &pool_key,const QList<unsigned> &members,
                       const QList<unsigned> &eligible,bool *reused,
-                      QString *err_msg);
+                      QString *err_msg,
+                      const RDSchedRotation::Constraints *limits=NULL);
+  QString cartLabel(unsigned number) const;
+  QList<unsigned> waiting(const QString &pool_key) const;
   bool record(unsigned cart,const QString &artist,const QString &title,
               const QStringList &codes,QString *err_msg);
   bool canWrite(QString *err_msg) const;

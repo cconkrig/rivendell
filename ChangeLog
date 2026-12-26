@@ -25258,3 +25258,12 @@
 	  launching RDAirPlay in 'scripts/rivendell_cutover.py'.
 	* Match the stopped log to a fresh finish even when the deck
 	  serial resets, and verify the queued event before resuming.
+
+2026-12-25 Chris Conkright <noway@getlost.com>
+	* Matched artist and title together for scheduler title separation.
+	* Prioritized artists needing room in a rotation and avoided
+	  extending waits when reusing an eligible cart.
+	* Named blocked and replacement carts, conflicting selections and
+	  clock rules in the generation report.
+	* Passed the airdate to the scheduler benchmark and counted rule
+	  exceptions separately from rotation reuse details.

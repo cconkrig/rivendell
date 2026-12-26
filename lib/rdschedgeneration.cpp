@@ -199,13 +199,39 @@ bool RDSchedGeneration::saveRotation(const RDSchedRotation &state,QString *err_m
   return false;
 }
 
+QString RDSchedGeneration::cartLabel(unsigned number) const
+{
+  QString label=QString::asprintf("%06u",number);
+  for(const QList<Cart> &group : group_carts) {
+    for(const Cart &cart : group) {
+      if(cart.number==number) {
+        if(!cart.artist.isEmpty()) {
+          label+=" "+cart.artist+" -";
+        }
+        return label+" "+cart.title;
+      }
+    }
+  }
+  return label;
+}
+
+
+QList<unsigned> RDSchedGeneration::waiting(const QString &pool_key) const
+{
+  return rotation.waiting(pool_key);
+}
+
+
 unsigned RDSchedGeneration::selectCart(const QString &pool_key,
                                       const QList<unsigned> &members,
                                       const QList<unsigned> &eligible,
-                                      bool *reused,QString *err_msg)
+                                      bool *reused,QString *err_msg,
+                                      const RDSchedRotation::Constraints
+                                      *limits)
 {
   if(!canWrite(err_msg)) return 0;
-  unsigned cart=rotation.select(pool_key,members,eligible,last_scheduled,&rng,reused);
+  unsigned cart=rotation.select(pool_key,members,eligible,last_scheduled,
+                                &rng,reused,limits);
   // Persist round creation/membership changes before touching MyISAM rows.
   // Merely preparing a selection must never consume that cart.
   if(cart!=0&&!saveRotation(rotation,err_msg)) return 0;

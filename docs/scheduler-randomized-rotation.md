@@ -1,7 +1,13 @@
 # Persistent randomized music rotation
 
-The scheduler draws uniformly from the unused, currently allowed carts in a
-rotation. After the rotation is exhausted, it starts a fresh random order.
+The scheduler draws from the unused, currently allowed carts in a rotation.
+When there is pressure on artist spacing, it first narrows the draw to the
+eligible artists with the most songs left. For an artist with N songs left,
+the minimum distance from the first to the last draw is
+(N - 1) times (artist separation + 1). Priority starts when this distance
+takes up at least half the remaining span. With artist separation off, this
+step is skipped. Ties among equally preferred carts are randomized.
+After the rotation is exhausted, it starts a fresh random order.
 Qt's bounded random generator avoids modulo bias. Production seeds come from
 Qt's system-seeded global generator; fixed seeds exist only in test code.
 Randomizing a database query cannot provide this memory. The older exclusion
@@ -26,9 +32,9 @@ artist/title/code-rule restrictions still leave the underlying pool unchanged.
 
 Those windows remain in effect when an exhausted bag refills. A cart selected
 late in one rotation cannot return early in the next until its configured
-separation permits it. This provides selection-count spacing, not an
-elapsed-hours minimum. Existing reported separation relaxation remains available
-when the rules leave no candidate; a refill itself never relaxes separation.
+separation permits it. The unit is selections, so the
+elapsed time varies. The generator still reports any rule it has to relax
+when no candidates remain. A refill itself never relaxes separation.
 Maintenance retains the full required history for each distinct filtered pool,
 including duplicate selections, so restarts and overnight cleanup preserve the
 same counts. Overlapping broad and narrow filters retain independent windows.
@@ -37,8 +43,12 @@ schema or rotation-state format change is required.
 
 History membership uses the current category/code-filtered cart pool, matching
 normal candidate selection. Required-code comparison ignores case and surrounding
-spaces, as it does during generation. Artist and title comparison and the
-existing disabled/zero separation settings retain their prior meanings.
+spaces, as it does during generation. Title separation compares **both**
+artist and title, ignoring case and spaces. Two recordings of “With You” by
+different artists can both qualify. Separate carts with the same artist and
+title share a wait. This also means covers with different artist credits no
+longer share a title wait. Artist separation still checks the artist alone.
+Zero and disabled separation settings retain their prior meanings.
 
 Intentional Copy Hours/manual log entries are unchanged and do not consume
 scheduler selections or count toward these windows.
@@ -46,28 +56,47 @@ Selections are removed from every known overlapping pool for the same service.
 Adding carts adds them to the unfinished bag; removing carts removes them.
 Previously used carts do not re-enter just because generation restarts.
 
-On first adoption of a pool, carts absent from retained service history get
-priority. Missing old history cannot prove that a song was never played. Once
-every waiting member has been used, the whole pool becomes available again in
-a fresh random order. The previous service selection is excluded when another
-unused allowed cart exists. Existing title/artist separation provides longer
+On first adoption of a pool, the scheduler starts with carts absent from
+retained service history when possible. Once every waiting member has been
+used, the whole pool becomes available again in a fresh random order. The
+previous service selection is excluded when another equally preferred cart
+exists. Existing title/artist separation provides longer
 spacing across rotation boundaries.
 
-If dynamic rules block every waiting cart, the scheduler reports `Rotation
-reuse: all unused songs are blocked by scheduling rules`, uses the least
-recently scheduled allowed cart, and keeps the blocked carts waiting. Existing
-reported rule relaxation remains; if it admits only normally banned carts,
-those selections use a separate fallback pool. Narrow and overlapping
-categories can force reuse; no scheduler can guarantee no repeats while also obeying restrictions
-that leave only already-used songs available. Guarantees are per cart, not
-duplicate copies of the same recording stored in different carts.
+If every unused cart is temporarily blocked, the scheduler keeps all those
+carts waiting. It prefers a replacement that will avoid restarting their
+artist, title or clock-code waits. Within that set it reuses the least
+recently scheduled allowed cart. If every replacement conflicts, it uses
+the oldest allowed cart. A waiting cart becomes a candidate again as soon
+as its restrictions clear. When a reported rule relaxation admits only
+normally banned carts, those selections use a separate fallback pool.
 
-This tracks scheduling, not actual on-air playback. Regenerating logs consumes
-further selections. The station backup has 1,809 MUSIC carts, but its active
-FGRA/ FGRB/ FGRC requirements admit only 964. The active clocks prohibit six of
-those with a `Halloween` code, leaving 958 currently permitted music carts.
-The other 845 need an operator's classification decision; this change does not
-assign codes or change seasonal restrictions.
+### Reading the generation report
+
+A **Rotation reuse** entry identifies the log time, event, clock,
+replacement and number of waiting carts. The indented lines identify the
+waiting carts and the specific restrictions on each one.
+
+* For title or artist separation, compare the earlier cart and selection
+  number with the waiting cart. The report gives the configured separation,
+  how many intervening selections in this pool have occurred and how many
+  more are needed. Review the event and the carts’ artist and title fields.
+* For a code limit, review the named clock’s maximum and minimum wait.
+  The report gives the service selections needed before the blocking
+  match expires, assuming no further matches. It lists all triggering
+  selections for limits up to three and the expiring match for larger
+  limits. A forbidden transition names the preceding cart and both codes.
+* Selection numbers refer to scheduler history for this service. They
+  need not correspond to positions in the current log. A **Rule broken**
+  entry means applying that rule would have eliminated every candidate.
+
+An early reuse and a same-day repeat are different. A song can return in
+the next round on the same date once its separation has elapsed.
+
+The scheduler tracks selections. Generating another log consumes further
+selections even if the earlier log never airs. To verify library size,
+count eligible carts with the required codes and check the clock exclusions.
+A larger music group alone does not increase the event's pool.
 
 ## Database extension and installation
 
@@ -131,6 +160,52 @@ The music-separation regression reproduces the Baby, Baby boundary case with
 264 intervening songs and 162 imaging selections. Further cases cover title
 and artist windows after maintenance/restart, multiple rotations with imaging
 between songs, and preservation of intentional copied log rows.
+
+### FGR clock replay
+
+The comparison covers December 26, 2026 through January 24, 2027. Each
+run started with the same December 25 library, grid, cut restrictions and
+FGR history at selection 57413. The original generator used 7266c04b with
+the same benchmark airdate correction. Each run used a separate local
+MariaDB instance with networking disabled.
+
+To repeat on a disposable snapshot, run `scheduler_generation_benchmark`
+with service FGR, an ISO airdate and seed 20261226 plus the zero-based day
+index. After each day save the report and rotation state and rename the
+benchmark log lines to that date. Keep the stack and rotation intact across
+processes. The benchmark calls the clock generator for every assigned hour.
+It excludes manual additions, copied hours, nightly maintenance and playout.
+Maintenance and restart behavior are covered by the regression suite.
+
+The audit matched every scheduler selection to its clock slot, checked
+artist and title distances in each filtered pool and reconciled the
+remaining carts with the stored rotation after each day. Each run filled
+10,160 music slots including 80 separate 80sHot selections. All 430 FGRA,
+338 FGRB and 195 FGRC carts appeared. No run relaxed a scheduling rule.
+
+| Generator | FGRA reuses | FGRB reuses | FGRC reuses | Same-day repeats |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 168 | 146 | 4 | 71 |
+| Patched | 2 | 0 | 0 | 89 |
+| Patched with longer separation | 3 | 0 | 0 | 0 |
+
+The first two runs used title/artist separation of 110/10, 120/10 and
+150/10 for A, B and C respectively. The longer test used 216/20, 180/15
+and 165/15. Same-day repeats count additional appearances of a music cart
+within each log. These figures describe one seeded run per configuration.
+Changing the clock, library, starting history or seed can change the result.
+
+On December 30 at 08:32:30, FGRA had two unused carts left, "Fighter"
+and "Touch My Body". The clock allowed two consecutive 00S selections.
+"Potential Breakup Song" and "Let's Get It Started" had already filled
+those two positions. At the live settings the report identified both
+blocking selections. The scheduler chose "Get Ready" to meet the wait.
+
+In a separate growth check, ten new test carts per event joined the saved
+rotations. The generator selected all 30 new carts on the first day without
+clearing history. Three new A carts recurred after the next round started.
+
+### Earlier benchmarks
 
 Five matched station-clock benchmarks measured medians of 11.233 seconds and
 14,220 queries for the original, versus 2.121 seconds and 3,903 queries for this

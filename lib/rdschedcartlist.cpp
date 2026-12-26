@@ -117,11 +117,15 @@ void RDSchedCartList::removeWithArtists(const QStringList &artists)
 }
 
 
-void RDSchedCartList::removeWithTitles(const QStringList &titles)
+void RDSchedCartList::removeWithSongs(
+  const QSet<QPair<QString,QString> > &songs)
 {
-  QSet<QString> values(titles.constBegin(),titles.constEnd());
   QList<int> keep;
-  for(int i=0;i<list_cartnum.size();i++) if(!values.contains(list_title.at(i))) keep.push_back(i);
+  for(int i=0;i<list_cartnum.size();i++) {
+    if(!songs.contains(qMakePair(list_artist.at(i),list_title.at(i)))) {
+      keep.push_back(i);
+    }
+  }
   retainIndices(keep);
 }
 

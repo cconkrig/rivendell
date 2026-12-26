@@ -281,7 +281,8 @@ static bool ScopedSeparationCase(int scenario,bool artist)
     const bool outside=i==5||(i==4&&filters==0);
     const QString category=outside ? "OUTSIDE" : group;
     const QString who=i<2 ? "recentartist" : QString("artist%1").arg(i);
-    const QString title=i<2 ? "recenttitle" : QString("title%1").arg(i);
+    // The only safe song shares the title, but has a different artist.
+    const QString title=i<3 ? "recenttitle" : QString("title%1").arg(i);
     if(!Exec(QString("insert into `CART` set `NUMBER`=%1,`TYPE`=1,"
                      "`GROUP_NAME`='%2',`ARTIST`='%3',`TITLE`='%4'").
              arg(base+i).arg(category,who,title))) {
@@ -323,7 +324,7 @@ static bool ScopedSeparationCase(int scenario,bool artist)
            arg(service,group))) {
     return false;
   }
-  if(!InsertHistory(service,1,base+2,"artist2","title2",code)||
+  if(!InsertHistory(service,1,base+2,"artist2","recenttitle",code)||
      !InsertHistory(service,2,base,"recentartist","recenttitle",code)||
      !InsertHistory(service,3,base,"recentartist","recenttitle",code)||
      !InsertHistory(service,4,base+3,"artist3","title3",code)||
@@ -389,7 +390,15 @@ static bool ScopedSeparationCase(int scenario,bool artist)
                "separation uses the event category "
                "and complete code filter")||
        !Expect(!report.contains("Rule broken:"),
-               "filtered separation finds a safe title/artist")) {
+               "filtered separation finds a safe title/artist")||
+       !Expect(report.contains("Rotation reuse: "+service)&&
+               report.contains(clock)&&report.contains("selection #3")&&
+               report.contains(QString::number(base+1))&&
+               report.contains(QString::number(base+2))&&
+               report.contains("Still needed: 2")&&
+               report.contains(artist ? "Artist separation 4" :
+                               "Title separation 4"),
+               "reuse identifies conflict, rule, wait and fallback")) {
       fprintf(stderr,"scope=%d report=%s\n",scenario,
               report.toUtf8().constData());
       return false;
@@ -586,6 +595,16 @@ static bool MusicRotationCycles()
   return true;
 }
 
+static bool LoadRuleEvent(RDEventLine *event,const QString &service)
+{
+  event->setName(service);
+  return Exec(QString("insert into `EVENTS` set `NAME`='%1',"
+                      "`SCHED_GROUP`='TSTRULE',`IMPORT_SOURCE`=3,"
+                      "`TITLE_SEP`=-1,`ARTIST_SEP`=-1").arg(service))&&
+    event->load();
+}
+
+
 static bool RuleExcludesTarget(const QString &service,const QString &clock,
                                const QString &column,bool same_service)
 {
@@ -594,7 +613,11 @@ static bool RuleExcludesTarget(const QString &service,const QString &clock,
     return false;
   }
   if(same_service) {
-    if(!InsertHistory(service,1,902003,"previous","previous","PREV")) return false;
+    // Only the target is unused. A clock rule forces a reported reuse.
+    if(!InsertHistory(service,1,902002,"safe","safe","SAFE")||
+       !InsertHistory(service,2,902003,"previous","previous","PREV")) {
+      return false;
+    }
   }
   else {
     if(!InsertHistory("TSTOTHERH",1,902003,"previous","previous","PREV")||
@@ -605,13 +628,52 @@ static bool RuleExcludesTarget(const QString &service,const QString &clock,
   if(!Expect(lock.isLocked(),"rule test service lock acquires")) return false;
   RDSchedGeneration generation(service,&lock);
   RDEventLine event(NULL);
-  event.setImportSource(RDEventLine::Scheduler);
-  event.setSchedGroup("TSTRULE");
+  if(!LoadRuleEvent(&event,service)) {
+    return false;
+  }
   QString report;
   if(!event.generateLog("TSTLOG",service,clock,&report,&generation)) return false;
-  if(same_service) return LastScheduledCart(service)==902002;
+  if(same_service) {
+    return LastScheduledCart(service)==902002&&
+      report.contains("Rotation reuse: "+service)&&
+      report.contains("902002")&&report.contains("902001")&&
+      report.contains("forbids RULE after PREV")&&
+      report.contains("Previous cart 902003");
+  }
   return LastScheduledCart(service)==902001;
 }
+
+static bool CodeWaitReport()
+{
+  const QString service="TSTWAIT";
+  if(!Exec("insert into `RULE_LINES` set `CLOCK_NAME`='TSTWAIT',"
+           "`CODE`='RULE',`MAX_ROW`=2,`MIN_WAIT`=1")||
+     !InsertHistory(service,1,902002,"safe","safe","SAFE")||
+     !InsertHistory(service,2,902003,"previous","previous","RULE")||
+     !InsertHistory(service,3,902004,"other","other","RULE")) {
+    return false;
+  }
+  QString error;
+  RDSchedulerServiceLock lock(service,&error);
+  RDSchedGeneration generation(service,&lock);
+  RDEventLine event(NULL);
+  if(!LoadRuleEvent(&event,service)) {
+    return false;
+  }
+  QString report;
+  if(!event.generateLog("TSTLOG",service,service,&report,&generation)||
+     LastScheduledCart(service)!=902002||
+     !report.contains("902001")||!report.contains("902002")||
+     !report.contains("Code RULE reached the maximum of 2")||
+     !report.contains("Service picks still needed: 1")||
+     !report.contains("#2 902003")||!report.contains("#3 902004")) {
+    return false;
+  }
+  report.clear();
+  return event.generateLog("TSTLOG",service,service,&report,&generation)&&
+    LastScheduledCart(service)==902001&&report.isEmpty();
+}
+
 
 int main(int argc,char *argv[])
 {
@@ -876,6 +938,9 @@ int main(int argc,char *argv[])
      !Expect(mismatched.history().size()==mismatched_history,"mismatched service lock does not update history")||
      !Expect(LogLineCount("TSTLOG")==mismatched_log_lines,"mismatched service lock cannot write a log line")) return 1;
 
+  if(!Expect(CodeWaitReport(),"explain a code wait and resume")) {
+    return 1;
+  }
   if(!Expect(RuleExcludesTarget("TSTNOTA","TSTNOTA","NOT_AFTER",true),"NOT_AFTER excludes the target cart after matching same-service history")||
      !Expect(RuleExcludesTarget("TSTORAFTER","TSTORAFTER","OR_AFTER",true),"OR_AFTER excludes the target cart after matching same-service history")||
      !Expect(RuleExcludesTarget("TSTORA2","TSTORA2","OR_AFTER_II",true),"OR_AFTER_II excludes the target cart after matching same-service history")||

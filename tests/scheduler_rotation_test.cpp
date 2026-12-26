@@ -85,6 +85,64 @@ int main(int argc,char **argv)
   if(!Expect(blocked.select("blocked",abc,QList<unsigned>()<<3,used,&rng)==3,
              "newly eligible member joins the unfinished bag")) return 1;
 
+  RDSchedRotation::Constraints limits;
+  limits.artist_sep=3;
+  limits.artists.insert(1,"one");
+  limits.artists.insert(2,"two");
+  limits.artists.insert(3,"one");
+  RDSchedRotation priority;
+  QHash<unsigned,int> times;
+  unsigned first=priority.select("group",abc,abc,times,&rng,&reused,
+                                 &limits);
+  if(!Expect(first==1||first==3,"leave space for both songs by one")) {
+    return 1;
+  }
+
+  // The oldest allowed song would restart the last artist's wait.
+  priority.consume(1);
+  priority.consume(2);
+  times.insert(1,1);
+  times.insert(2,2);
+  QList<unsigned> allowed;
+  allowed << 1 << 2;
+  unsigned next=priority.select("group",abc,allowed,times,&rng,&reused,
+                                &limits);
+  if(!Expect(next==2&&reused,"protect the waiting artist")||
+     !Expect(priority.waiting("group")==QList<unsigned>({3}),
+             "fallback preserves the waiting song")) {
+    return 1;
+  }
+  limits.artist_sep=0;
+  limits.codes[3] << "FAST";
+  limits.codes[1] << "LOUD";
+  limits.conflicts["FAST"] << "LOUD";
+  next=priority.select("group",abc,allowed,times,&rng,&reused,&limits);
+  if(!Expect(next==2&&reused,"avoid extending a clock code block")) {
+    return 1;
+  }
+  limits.codes[2] << "LOUD";
+  next=priority.select("group",abc,allowed,times,&rng,&reused,&limits);
+  if(!Expect(next==1&&reused,"always schedule an allowed fallback")) {
+    return 1;
+  }
+  RDSchedRotation resumed;
+  if(!Expect(resumed.restore(priority.serialize()),"restore stalled pool")) {
+    return 1;
+  }
+  QList<unsigned> expanded=abc;
+  expanded << 4;
+  allowed << 4;
+  next=resumed.select("group",expanded,allowed,times,&rng,&reused,&limits);
+  if(!Expect(next==4&&!reused,"added song joins the unfinished round")) {
+    return 1;
+  }
+  resumed.consume(next);
+  next=resumed.select("group",expanded,expanded,times,&rng,&reused,
+                      &limits);
+  if(!Expect(next==3&&!reused,"play the waiting song once allowed")) {
+    return 1;
+  }
+
   RDSchedRotation bootstrap;
   if(!Expect(bootstrap.select("new",abc,abc,used,&rng)==3,"missing-history songs get initial priority")) return 1;
   if(!Expect(bootstrap.select("empty",QList<unsigned>(),QList<unsigned>(),used,&rng)==0,"empty pool returns no selection")) return 1;

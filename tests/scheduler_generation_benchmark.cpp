@@ -100,8 +100,8 @@ int main(int argc,char **argv)
     clock.setClockName(query.value(0).toString());
     require(clock.load(),"Cannot load configured clock");
 #ifdef RD_BENCHMARK_GENERATION_CONTEXT
-    require(clock.generateLog(hour,"scheduler_benchmark",service,&report,&generation),
-            report);
+    require(clock.generateLog(hour,"scheduler_benchmark",service,&report,
+                              &generation,date),report);
 #else
     require(clock.generateLog(hour,"scheduler_benchmark",service,&report),report);
 #endif
@@ -117,7 +117,7 @@ int main(int argc,char **argv)
   result.insert("queries",query_count);
   result.insert("music_selections",totals.value(0).toInt());
   result.insert("distinct_music_carts",totals.value(1).toInt());
-  result.insert("rule_warnings",report.count('\n'));
+  result.insert("rule_warnings",report.count("Rule broken:"));
   result.insert("rotation_reuses",report.count("Rotation reuse:"));
   if(!report.isEmpty()) fprintf(stderr,"%s",report.toUtf8().constData());
   printf("%s\n",QJsonDocument(result).toJson(QJsonDocument::Compact).constData());

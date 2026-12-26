@@ -48,7 +48,8 @@ unsigned RDSchedRotation::select(const QString &pool_key,
                                  const QList<unsigned> &members,
                                  const QList<unsigned> &eligible,
                                  const QHash<unsigned,int> &last_scheduled,
-                                 QRandomGenerator *rng,bool *reused)
+                                 QRandomGenerator *rng,bool *reused,
+                                 const Constraints *limits)
 {
   if(reused!=NULL) *reused=false;
   QSet<unsigned> current=CartSet(members);
@@ -83,6 +84,9 @@ unsigned RDSchedRotation::select(const QString &pool_key,
     // temporarily blocked by artist/title/code rules. Reuse the oldest allowed
     // cart, report it, and keep waiting for those unplayed members.
     if(reused!=NULL) *reused=true;
+    if(limits!=NULL) {
+      ProtectWaiting(&allowed,pool.remaining,*limits);
+    }
     int oldest=INT_MAX;
     for(QSet<unsigned>::const_iterator it=allowed.constBegin();it!=allowed.constEnd();++it) {
       int age=last_scheduled.value(*it,-1);
@@ -91,6 +95,9 @@ unsigned RDSchedRotation::select(const QString &pool_key,
     }
   }
   else {
+    if(limits!=NULL) {
+      Prioritize(&choices,pool.remaining,*limits);
+    }
     QSet<unsigned> unknown;
     for(QSet<unsigned>::const_iterator it=choices.constBegin();it!=choices.constEnd();++it) {
       if(!last_scheduled.contains(*it)) unknown.insert(*it);
@@ -111,6 +118,91 @@ unsigned RDSchedRotation::select(const QString &pool_key,
   std::sort(ordered.begin(),ordered.end());
   return ordered.at(rng->bounded(ordered.size()));
 }
+
+QList<unsigned> RDSchedRotation::waiting(const QString &pool_key) const
+{
+  QList<unsigned> carts=pools.value(pool_key).remaining.values();
+  std::sort(carts.begin(),carts.end());
+  return carts;
+}
+
+
+void RDSchedRotation::Prioritize(QSet<unsigned> *choices,
+                                 const QSet<unsigned> &pending,
+                                 const Constraints &limits)
+{
+  if(limits.artist_sep<=0||choices->size()<2) {
+    return;
+  }
+  QHash<QString,int> counts;
+  for(unsigned cart : pending) {
+    counts[limits.artists.value(cart)]++;
+  }
+
+  // Leave room for the gaps between songs by the same artist. Start
+  // giving priority when half the remaining draws are needed for them.
+  int highest=1;
+  QSet<unsigned> urgent;
+  for(unsigned cart : *choices) {
+    int count=counts.value(limits.artists.value(cart));
+    if(count>1&&count>=highest&&
+       2*(count-1)*(limits.artist_sep+1)>=pending.size()-1) {
+      if(count>highest) {
+        highest=count;
+        urgent.clear();
+      }
+      urgent.insert(cart);
+    }
+  }
+  if(!urgent.isEmpty()) {
+    *choices=urgent;
+  }
+}
+
+
+void RDSchedRotation::ProtectWaiting(QSet<unsigned> *choices,
+                                     const QSet<unsigned> &pending,
+                                     const Constraints &limits)
+{
+  // A fallback can start a new wait even when the blocked song is only
+  // one selection away. Prefer a draw that leaves its countdown alone.
+  QSet<QString> artists;
+  QSet<QPair<QString,QString> > songs;
+  QSet<QString> codes;
+  for(unsigned cart : pending) {
+    QString artist=limits.artists.value(cart);
+    artists.insert(artist);
+    songs.insert(qMakePair(artist,limits.titles.value(cart)));
+    for(const QString &code : limits.codes.value(cart)) {
+      for(const QString &conflict : limits.conflicts.value(code)) {
+        codes.insert(conflict);
+      }
+    }
+  }
+  QSet<unsigned> safe;
+  for(unsigned cart : *choices) {
+    QString artist=limits.artists.value(cart);
+    if((limits.artist_sep>0&&artists.contains(artist))||
+       (limits.title_sep>0&&
+        songs.contains(qMakePair(artist,limits.titles.value(cart))))) {
+      continue;
+    }
+    bool conflict=false;
+    for(const QString &code : limits.codes.value(cart)) {
+      if(codes.contains(code)) {
+        conflict=true;
+        break;
+      }
+    }
+    if(!conflict) {
+      safe.insert(cart);
+    }
+  }
+  if(!safe.isEmpty()) {
+    *choices=safe;
+  }
+}
+
 
 void RDSchedRotation::consume(unsigned cart)
 {

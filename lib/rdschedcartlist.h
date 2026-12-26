@@ -41,7 +41,7 @@ class RDSchedCartList
    void retainWithCodes(const QStringList &test_codes);
    void removeWithCode(const QString &test_code);
    void removeWithArtists(const QStringList &artists);
-   void removeWithTitles(const QStringList &titles);
+   void removeWithSongs(const QSet<QPair<QString,QString> > &songs);
    QList<unsigned> cartNumbers() const;
    int itemIndex(unsigned cartnumber) const;
    unsigned getItemCartNumber(int itemnumber);

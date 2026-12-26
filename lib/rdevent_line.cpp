@@ -1067,6 +1067,56 @@ QString RDEventLine::propertiesText(int prepos_msec,
 }
 
 
+static QString RotationReport(
+  const RDSchedGeneration *generation,const QString &pool,
+  const QString &event,const QString &clock,unsigned selected,
+  const RDSchedRotation::Constraints &limits,
+  const QList<RDSchedGeneration::History> &recent,
+  const QHash<QString,QStringList> &code_reasons)
+{
+  QList<unsigned> waiting=generation->waiting(pool);
+  QString report=QObject::tr("Rotation reuse: %1 on %2. Reused cart %3. "
+                             "Unused carts blocked: %4.").
+    arg(event,clock,generation->cartLabel(selected)).
+    arg(waiting.size())+"\n";
+  for(unsigned number : waiting) {
+    QStringList reasons;
+    const QString artist=limits.artists.value(number);
+    const QString title=limits.titles.value(number);
+    bool check_artist=true;
+    bool check_title=true;
+    for(int i=0;i<recent.size();i++) {
+      const RDSchedGeneration::History &row=recent.at(i);
+      if(row.artist!=artist) {
+        continue;
+      }
+      if(check_title&&i<limits.title_sep&&row.title==title) {
+        reasons << QObject::tr("Title separation %1. Cart %2 at selection "
+                   "#%3 has the same artist and title. Intervening "
+                   "picks in this pool: %4. Still needed: %5.").
+          arg(limits.title_sep).arg(generation->cartLabel(row.cart)).
+          arg(row.stack_id).arg(i).arg(limits.title_sep-i);
+        check_title=false;
+      }
+      if(check_artist&&i<limits.artist_sep) {
+        reasons << QObject::tr("Artist separation %1. Cart %2 at selection "
+                   "#%3 has the same artist. Intervening picks in this "
+                   "pool: %4. Still needed: %5.").
+          arg(limits.artist_sep).arg(generation->cartLabel(row.cart)).
+          arg(row.stack_id).arg(i).arg(limits.artist_sep-i);
+        check_artist=false;
+      }
+    }
+    for(const QString &code : limits.codes.value(number)) {
+      reasons.append(code_reasons.value(code));
+    }
+    report+="  "+generation->cartLabel(number)+" - "+reasons.join(" ")+
+      "\n";
+  }
+  return report;
+}
+
+
 bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
 				  const QString &logname,
 				  const QString &svcname,
@@ -1211,58 +1261,53 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     pool_identity.append(schedGroup());
     for(int i=0;i<pool_codes.size();i++) pool_identity.append(pool_codes.at(i));
     if(!excluded_codes.isEmpty()) pool_identity.append(QJsonArray::fromStringList(excluded_codes));
-    //
-    // Title separation
-    //
-    // Iterate through schedCL and remove carts from schedCL that
-    // match title on the stack.
-    //
-    if(titlesep>=0) {
-      schedCL->save();		  
-      QStringList used_titles;
-      const QList<RDSchedGeneration::History> history=
-        generation->separationHistory(rotation_set,titlesep);
-      for(int i=0;i<history.size();i++) {
-	used_titles.push_back(history.at(i).title);
+    RDSchedRotation::Constraints limits;
+    limits.title_sep=titlesep;
+    limits.artist_sep=artistsep;
+    for(int i=0;i<schedCL->getNumberOfItems();i++) {
+      unsigned number=schedCL->getItemCartNumber(i);
+      limits.artists.insert(number,schedCL->getItemArtist(i));
+      limits.titles.insert(number,schedCL->getItemTitle(i));
+      limits.codes.insert(number,schedCL->getItemSchedCodes(i));
+    }
+
+    // The same title by two artists can be two different songs.
+    const QList<RDSchedGeneration::History> recent=
+      generation->separationHistory(rotation_set,qMax(titlesep,artistsep));
+    if(titlesep>0) {
+      schedCL->save();
+      QSet<QPair<QString,QString> > songs;
+      for(int i=0;i<recent.size()&&i<titlesep;i++) {
+        songs.insert(qMakePair(recent.at(i).artist,recent.at(i).title));
       }
-      schedCL->removeWithTitles(used_titles);
+      schedCL->removeWithSongs(songs);
       if(schedCL->getNumberOfItems()==0) {
-	*report+=rda->timeString(state->start_time)+" "+
-	  QObject::tr("Rule broken: Title separation");
-	if(!HaveCode().isEmpty()) {
-	  *report+=QObject::tr(" with sched code(s): ")+HaveCode()+" "+HaveCode2();
-	}
-	*report+="\n";
-	schedCL->restore();
+        *report+=rda->timeString(state->start_time)+" "+event_name+" "+
+          QObject::tr("Rule broken: Title separation. All %1 carts match "
+                      "an artist and title from the last %2 selections.").
+          arg(rotation_set.size()).arg(titlesep)+"\n";
+        limits.title_sep=0;
+        schedCL->restore();
       }
     }
-      
-    //
-    // Artist separation
-    //
-    // Iterate through schedCL and remove carts from schedCL that
-    // match artist on the stack.
-    //
-    if(artistsep>=0) {
-      schedCL->save();		  
-      QStringList used_artists;
-      const QList<RDSchedGeneration::History> history=
-        generation->separationHistory(rotation_set,artistsep);
-      for(int i=0;i<history.size();i++) {
-	used_artists.push_back(history.at(i).artist);
+
+    if(artistsep>0) {
+      schedCL->save();
+      QStringList artists;
+      for(int i=0;i<recent.size()&&i<artistsep;i++) {
+        artists.push_back(recent.at(i).artist);
       }
-      schedCL->removeWithArtists(used_artists);
+      schedCL->removeWithArtists(artists);
       if(schedCL->getNumberOfItems()==0) {
-	*report+=rda->timeString(state->start_time)+" "+
-	  QObject::tr("Rule broken: Artist separation");
-	if(!HaveCode().isEmpty()) {
-	  *report+=QObject::tr(" with sched code(s): ")+HaveCode()+" "+HaveCode2();
-	}
-	*report+="\n";
-	schedCL->restore();
+        *report+=rda->timeString(state->start_time)+" "+event_name+" "+
+          QObject::tr("Rule broken: Artist separation. Every remaining "
+                      "artist appears in the last %1 selections.").
+          arg(artistsep)+"\n";
+        limits.artist_sep=0;
+        schedCL->restore();
       }
     }
-      
+
     if(!generation->isReady(&generation_error)) {
       *report+=rda->timeString(state->start_time)+" "+QObject::tr("Scheduler context load failed: ")+generation_error+"\n";
       delete schedCL;
@@ -1271,62 +1316,80 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
       return false;
     }
     const QList<RDSchedGeneration::History> &history=generation->history();
-    for(int rule_index=0;rule_index<rules.size();rule_index++) {
-      const RDSchedGeneration::Rule &rule=rules.at(rule_index);
-      QString stored_code=rule.code;
-      // max in a row, min wait
-      schedCL->save();	
-      int range=rule.max_row+rule.min_wait;
-      int matched=0;
-      for(int i=0;i<history.size();i++) {
-	if(history.at(i).stack_id>stackid-range && history.at(i).codes.contains(stored_code)) matched++;
-      }
-      if(matched>=rule.max_row || rule.max_row==0) schedCL->removeWithCode(rule.code);
-      if(schedCL->getNumberOfItems()==0) {
-	*report+=rda->timeString(state->start_time)+" "+
-	  QObject::tr("Rule broken: Max. in a Row/Min. Wait for ")+rule.code+"\n";
-	schedCL->restore();
+    QHash<QString,QStringList> code_reasons;
+    for(const RDSchedGeneration::Rule &rule : rules) {
+      const int range=rule.max_row+rule.min_wait;
+      QStringList reasons;
+      QStringList after;
+      after << rule.not_after << rule.or_after << rule.or_after_ii;
+      after.removeAll(QString());
+      if(!after.isEmpty()) {
+        limits.conflicts[rule.code].append(after);
       }
 
-      // do not play after
-
-      if(!rule.not_after.isEmpty()) {
-	schedCL->save();	
-	QString after_code=rule.not_after;
-	bool after_match=false;
-	for(int i=0;i<history.size();i++) if(history.at(i).stack_id==stackid-1 && history.at(i).codes.contains(after_code)) after_match=true;
-	if(after_match) schedCL->removeWithCode(rule.code);
-	if(schedCL->getNumberOfItems()==0) {
-	  *report+=rda->timeString(state->start_time)+" "+
-	    QObject::tr("Rule broken: Do not schedule ")+rule.code+" "+QObject::tr("after")+" "+rule.not_after+"\n";
-	  schedCL->restore();
-	}
+      // History is in stack order. Only the most recent max_row
+      // matches can determine when this restriction expires.
+      if(rule.max_row==0) {
+        reasons << QObject::tr("Clock %1 excludes code %2 (maximum 0).").
+          arg(clockname,rule.code);
       }
-      // or after
-      if(!rule.or_after.isEmpty()) {
-	schedCL->save();
-	QString after_code=rule.or_after;
-	bool after_match=false;
-	for(int i=0;i<history.size();i++) if(history.at(i).stack_id==stackid-1 && history.at(i).codes.contains(after_code)) after_match=true;
-	if(after_match) schedCL->removeWithCode(rule.code);
-	if(schedCL->getNumberOfItems()==0) {
-	  *report+=rda->timeString(state->start_time)+" "+
-	    QObject::tr("Rule broken: Do not schedule")+" "+rule.code+" "+QObject::tr("after")+" "+rule.or_after+"\n";
-	  schedCL->restore();
-	}
+      else if(rule.min_wait>0) {
+        int count=0;
+        bool extends_wait=rule.max_row==1;
+        QStringList matches;
+        for(int i=history.size()-1;i>=0;i--) {
+          const RDSchedGeneration::History &row=history.at(i);
+          if(row.stack_id<=stackid-range) {
+            break;
+          }
+          if(!row.codes.contains(rule.code)) {
+            continue;
+          }
+          count++;
+          // A shared code only conflicts if this draw can block the
+          // next one. High limits on required codes are usually idle.
+          if(count==rule.max_row-1&&row.stack_id>stackid+1-range) {
+            extends_wait=true;
+          }
+          if(rule.max_row<=3||count==rule.max_row) {
+            matches.prepend(QString("#%1 %2").arg(row.stack_id).
+                            arg(generation->cartLabel(row.cart)));
+          }
+          if(count==rule.max_row) {
+            reasons << QObject::tr("Code %1 reached the maximum of %2 "
+                       "on %3 (minimum wait %4). Service picks still "
+                       "needed: %5. Blocking selections: %6.").
+              arg(rule.code).arg(rule.max_row).arg(clockname).
+              arg(rule.min_wait).arg(row.stack_id+range-stackid).
+              arg(matches.join(", "));
+            break;
+          }
+        }
+        if(extends_wait) {
+          limits.conflicts[rule.code].append(rule.code);
+        }
       }
-      // or after II
-      if(!rule.or_after_ii.isEmpty()) {
-	schedCL->save();
-	QString after_code=rule.or_after_ii;
-	bool after_match=false;
-	for(int i=0;i<history.size();i++) if(history.at(i).stack_id==stackid-1 && history.at(i).codes.contains(after_code)) after_match=true;
-	if(after_match) schedCL->removeWithCode(rule.code);
-	if(schedCL->getNumberOfItems()==0) {
-	  *report+=rda->timeString(state->start_time)+" "+
-	    QObject::tr("Rule broken: Do not schedule")+" "+rule.code+" "+QObject::tr("after")+" "+rule.or_after_ii+"\n";
-	  schedCL->restore();
-	}
+      if(!history.isEmpty()&&history.last().stack_id==stackid-1) {
+        for(const QString &code : after) {
+          if(history.last().codes.contains(code)) {
+            reasons << QObject::tr("Clock %1 forbids %2 after %3. "
+                       "Previous cart %4 carried %3.").
+              arg(clockname,rule.code,code,
+                  generation->cartLabel(history.last().cart));
+          }
+        }
+      }
+      if(!reasons.isEmpty()) {
+        schedCL->save();
+        schedCL->removeWithCode(rule.code);
+        if(schedCL->getNumberOfItems()==0) {
+          *report+=rda->timeString(state->start_time)+" "+event_name+" "+
+            QObject::tr("Rule broken: ")+reasons.join(" ")+"\n";
+          schedCL->restore();
+        }
+        else {
+          code_reasons.insert(rule.code,reasons);
+        }
       }
     }
 
@@ -1353,8 +1416,9 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     else eligible=normally_allowed;
     const QString pool_key=QString::fromUtf8(QJsonDocument(pool_identity).toJson(QJsonDocument::Compact));
     bool rotation_reused=false;
-    unsigned selected_cart=generation->selectCart(pool_key,rotation_members,
-                              eligible,&rotation_reused,&generation_error);
+    unsigned selected_cart=generation->
+      selectCart(pool_key,rotation_members,eligible,&rotation_reused,
+                 &generation_error,&limits);
     if(selected_cart==0) {
       *report+=rda->timeString(state->start_time)+" "+
         QObject::tr("Scheduler shuffle selection failed: ")+generation_error+"\n";
@@ -1365,7 +1429,8 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     }
     if(rotation_reused) {
       *report+=rda->timeString(state->start_time)+" "+
-        QObject::tr("Rotation reuse: all unused songs are blocked by scheduling rules")+"\n";
+        RotationReport(generation,pool_key,event_name,clockname,
+                       selected_cart,limits,recent,code_reasons);
     }
     int schedpos=schedCL->itemIndex(selected_cart);
     QString sql=QString("insert into `LOG_LINES` set ")+
