@@ -36,6 +36,27 @@ bool MigrateTimedPad(QString *err_msg)
   }
   return true;
 }
+
+
+bool MigrateSchedulerAirdate(QString *err_msg)
+{
+  RDSqlQuery column("select `DATA_TYPE` from `information_schema`.`COLUMNS` "
+                    "where `TABLE_SCHEMA`=database() and `TABLE_NAME`='LOGS' "
+                    "and `COLUMN_NAME`='SCHEDULER_AIRDATE'",false);
+  if(!column.isActive()) {
+    *err_msg="unable to inspect scheduler airdate: "+column.lastError().text();
+    return false;
+  }
+  if(!column.first()) {
+    return RDSqlQuery::apply("alter table `LOGS` add `SCHEDULER_AIRDATE` "
+                             "date null default null",err_msg);
+  }
+  if(column.value(0).toString()!="date") {
+    *err_msg="invalid scheduler airdate column in LOGS";
+    return false;
+  }
+  return true;
+}
 }
 
 bool MainObject::MigrateCyberComp(QString *err_msg)
@@ -65,6 +86,9 @@ bool MainObject::MigrateCyberComp(QString *err_msg)
   }
 
   if(!RDSchedRotationStore::createTable(err_msg)) {
+    return false;
+  }
+  if(!MigrateSchedulerAirdate(err_msg)) {
     return false;
   }
   if(current==0) {

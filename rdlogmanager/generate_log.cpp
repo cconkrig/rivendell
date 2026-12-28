@@ -345,14 +345,6 @@ void GenerateLog::createData()
       tr("No broken rules or validation exceptions found."));
   }
   else {
-    int errs=unused_report.count("\n"); 
-    if(errs==1) {
-      unused_report+=QString::asprintf("\n%d broken rule.\n",errs);
-    }
-    else {
-      unused_report+=QString::asprintf("\n%d broken rules.\n",errs);
-    }
-
     RDTextFile(report+"\n"+unused_report);
   }
   delete model;

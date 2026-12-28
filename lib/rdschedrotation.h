@@ -28,6 +28,8 @@ class RDSchedRotation
                   QRandomGenerator *rng,bool *reused=NULL,
                   const Constraints *limits=NULL);
   QList<unsigned> waiting(const QString &pool_key) const;
+  void replayPool(const QString &pool_key,const QList<unsigned> &members,
+                  const QList<unsigned> &chronological_carts);
   void consume(unsigned cart);
   QByteArray serialize() const;
   bool restore(const QByteArray &data,QString *err_msg=NULL);

@@ -127,6 +127,27 @@ QList<unsigned> RDSchedRotation::waiting(const QString &pool_key) const
 }
 
 
+void RDSchedRotation::replayPool(const QString &pool_key,
+                                const QList<unsigned> &members,
+                                const QList<unsigned> &chronological_carts)
+{
+  if(pools.contains(pool_key)||members.isEmpty()) {
+    return;
+  }
+  Pool pool;
+  pool.members=CartSet(members);
+  for(unsigned cart : chronological_carts) {
+    if(pool.members.contains(cart)) {
+      if(pool.remaining.isEmpty()) {
+        pool.remaining=pool.members;
+      }
+      pool.remaining.remove(cart);
+    }
+  }
+  pools.insert(pool_key,pool);
+}
+
+
 void RDSchedRotation::Prioritize(QSet<unsigned> *choices,
                                  const QSet<unsigned> &pending,
                                  const Constraints &limits)

@@ -25279,3 +25279,5 @@
 2026-12-27
 	* Apply scheduler artist separation across pools in the event's
 	  cart group and retain that history during stack maintenance.
+	* Use saved scheduler selections from earlier airdates when generating
+	  logs. Count rule breaks separately from reuse and unfilled slots.

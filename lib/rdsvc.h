@@ -21,6 +21,8 @@
 #ifndef RDSVC_H
 #define RDSVC_H
 
+#include <QMap>
+
 #include <vector>
 
 #include <QObject>
@@ -118,6 +120,8 @@ class RDSvc : public QObject
 
  private:
   bool TryLock(RDLogLock *lock,QString *err_msg);
+  bool PriorSchedulerLogs(const QDate &date,const QString &logname,
+                          QMap<QDate,QString> *logs,QString *err_msg) const;
   QString SourceString(ImportSource src) const;
   QString FieldString(ImportField field) const;
   void SetRow(const QString &param,QString value) const;

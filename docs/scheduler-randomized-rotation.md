@@ -37,8 +37,7 @@ when no candidates remain. A refill itself never relaxes separation.
 Maintenance retains the required history for each filtered title pool and
 each artist group, including duplicate selections, so restarts and overnight
 cleanup preserve the same counts.
-Deploy the updated library and maintenance executable together. No additional
-schema or rotation-state format change is required.
+Deploy the updated library and maintenance executable together.
 
 History uses current cart group membership and the current code filters for
 title pools. Required-code comparison ignores case and surrounding spaces.
@@ -93,17 +92,29 @@ waiting carts and the specific restrictions on each one.
 An early reuse and a same-day repeat are different. A song can return in
 the next round on the same date once its separation has elapsed.
 
-The scheduler tracks selections. Generating another log consumes further
-selections even if the earlier log never airs. To verify library size,
-count eligible carts with the required codes and check the clock exclusions.
-A larger music group alone does not increase the event's pool.
+The totals count actual rule relaxations, rotation reuse notices, and unfilled
+slots independently. The detail lines below a reuse are not rule breaks.
+
+### Airdate order
+
+Log generation uses saved scheduler selections in airdate and log-line
+order. A replacement uses only earlier airdates and skips the saved log
+being replaced. New generated logs record their airdate. For older logs,
+the scheduler can recover the date from the service's daily name template
+or a matching name and airdate-based expiry date. Logs with an ambiguous
+legacy date are excluded from this history.
+
+The scheduler resumes a completed shuffle checkpoint when it belongs to
+the last prior log in that timeline. Otherwise it reconstructs the waiting
+pool from the retained earlier logs. Existing later logs are left as saved.
 
 ## Database extension and installation
 
 Run this branch's `rddbmgr --modify` before using its log generator. It creates
 `RDX_9F3A2D71_SCHED_ROTATION` even if the upstream schema is already 377. Fresh
-database creation reaches the same path. Re-running the migration validates
-and preserves existing state. The neutral extension prefix and fixed namespace
+database creation reaches the same path. The migration adds a nullable
+`LOGS.SCHEDULER_AIRDATE` column without backfilling saved logs. Re-running the
+migration validates and preserves existing state. The neutral extension prefix and fixed namespace
 suffix minimize accidental naming collisions; absolute future uniqueness
 cannot be guaranteed.
 
@@ -117,7 +128,7 @@ and `STATE_JSON`. JSON contains each pool's membership and remaining carts plus
 the last checkpointed scheduler sequence. The table uses the existing
 `STACK_LINES` storage engine (MyISAM in the supplied backup), and the same
 service-name collation as `SERVICES.NAME`. It does not change any existing
-engine, core table definition, or upstream `VERSION.DB` value. Database backups
+engine or the upstream `VERSION.DB` value. Database backups
 must include the extension along with the scheduler history.
 
 The downstream database checker recognizes this table, including after a core

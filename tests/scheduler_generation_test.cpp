@@ -693,6 +693,57 @@ static bool CodeWaitReport()
 }
 
 
+static bool AirdateHistoryCase()
+{
+  const QDate date(2026,12,28);
+  const QString service="TSTAIRDATE";
+  QString error;
+  if(!Exec("insert into `CART` set `NUMBER`=902180,`TYPE`=1,"
+           "`GROUP_NAME`='TSTDATE',`ARTIST`='first',`TITLE`='Earlier'")||
+     !Exec("insert into `CART` set `NUMBER`=902181,`TYPE`=1,"
+           "`GROUP_NAME`='TSTDATE',`ARTIST`='second',`TITLE`='Later'")||
+     !Exec("insert into `LOG_LINES` (`LOG_NAME`,`LINE_ID`,`COUNT`,`TYPE`,"
+           "`SOURCE`,`CART_NUMBER`,`TIME_TYPE`,`TRANS_TYPE`) values "
+           "('TSTBEFORE',0,0,0,2,902180,0,0),"
+           "('TSTTARGET',0,0,0,2,902181,0,0),"
+           "('TSTAFTER',0,0,0,2,902181,0,0)")||
+     !InsertHistory(service,1,902180,"first","earlier","DATE")||
+     !InsertHistory(service,2,902181,"second","later","DATE")) {
+    return false;
+  }
+  RDSchedRotation later_rotation;
+  QRandomGenerator rng(3);
+  const QList<unsigned> carts={902180,902181};
+  later_rotation.select("date",carts,carts,{},&rng);
+  later_rotation.consume(902181);
+  later_rotation.setLastSequence(2);
+  if(!RDSchedRotationStore::write(service,later_rotation.serialize(),&error)) {
+    return false;
+  }
+
+  RDSchedulerServiceLock lock(service,&error);
+  RDSchedGeneration generation(service,&lock);
+  const QMap<QDate,QString> prior={{date.addDays(-1),"TSTBEFORE"}};
+  if(!Expect(generation.useAirdate(date,"TSTTARGET",prior,&error),
+             "load scheduler state for an earlier airdate")||
+     !Expect(generation.history().size()==1&&
+             generation.history().first().cart==902180&&
+             generation.nextHistoryPosition()==2&&generation.nextStackId()==3,
+             "dated history excludes future selections but keeps write IDs")) {
+    return false;
+  }
+  bool reused=false;
+  const unsigned cart=generation.selectCart("date",carts,carts,&reused,&error);
+  generation.ruleBroken();
+  generation.rotationReused();
+  generation.rotationReused();
+  return Expect(cart==902181&&!reused,"airdate replay uses the earlier bag")&&
+    Expect(generation.reportTotals().contains("Rule breaks: 1\n")&&
+           generation.reportTotals().contains("Rotation reuse notices: 2\n"),
+           "rule counts are independent of reuse diagnostics");
+}
+
+
 int main(int argc,char *argv[])
 {
   QCoreApplication app(argc,argv);
@@ -775,6 +826,7 @@ int main(int argc,char *argv[])
       return 1;
     }
   }
+  if(!AirdateHistoryCase()) return 1;
   RDSchedGeneration::setTestSeed(17);
   for(unsigned i=0;i<3;i++) {
     const QString artist=i==0 ? "Amy Grant" : i==1 ? "fillerartist" : "safeartist";

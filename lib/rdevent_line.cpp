@@ -1162,7 +1162,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     titlesep = 100;
   }
 
-  int stackid=generation->nextStackId();
+  const int position=generation->nextHistoryPosition();
   RDSchedCartList *schedCL=new RDSchedCartList();
   const QList<RDSchedGeneration::Cart> &carts=generation->carts(schedGroup());
   if(!generation->isReady(&generation_error)) {
@@ -1291,6 +1291,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
       }
       schedCL->removeWithSongs(songs);
       if(schedCL->getNumberOfItems()==0) {
+        generation->ruleBroken();
         *report+=rda->timeString(state->start_time)+" "+event_name+" "+
           QObject::tr("Rule broken: Title separation. All %1 carts match "
                       "an artist and title from the last %2 selections.").
@@ -1308,6 +1309,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
       }
       schedCL->removeWithArtists(artists);
       if(schedCL->getNumberOfItems()==0) {
+        generation->ruleBroken();
         *report+=rda->timeString(state->start_time)+" "+event_name+" "+
           QObject::tr("Rule broken: Artist separation. Every remaining "
                       "artist appears in the last %1 cart group "
@@ -1349,7 +1351,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
         QStringList matches;
         for(int i=history.size()-1;i>=0;i--) {
           const RDSchedGeneration::History &row=history.at(i);
-          if(row.stack_id<=stackid-range) {
+          if(row.stack_id<=position-range) {
             break;
           }
           if(!row.codes.contains(rule.code)) {
@@ -1358,7 +1360,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
           count++;
           // A shared code only conflicts if this draw can block the
           // next one. High limits on required codes are usually idle.
-          if(count==rule.max_row-1&&row.stack_id>stackid+1-range) {
+          if(count==rule.max_row-1&&row.stack_id>position+1-range) {
             extends_wait=true;
           }
           if(rule.max_row<=3||count==rule.max_row) {
@@ -1370,7 +1372,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
                        "on %3 (minimum wait %4). Service picks still "
                        "needed: %5. Blocking selections: %6.").
               arg(rule.code).arg(rule.max_row).arg(clockname).
-              arg(rule.min_wait).arg(row.stack_id+range-stackid).
+              arg(rule.min_wait).arg(row.stack_id+range-position).
               arg(matches.join(", "));
             break;
           }
@@ -1379,7 +1381,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
           limits.conflicts[rule.code].append(rule.code);
         }
       }
-      if(!history.isEmpty()&&history.last().stack_id==stackid-1) {
+      if(!history.isEmpty()&&history.last().stack_id==position-1) {
         for(const QString &code : after) {
           if(history.last().codes.contains(code)) {
             reasons << QObject::tr("Clock %1 forbids %2 after %3. "
@@ -1393,6 +1395,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
         schedCL->save();
         schedCL->removeWithCode(rule.code);
         if(schedCL->getNumberOfItems()==0) {
+          generation->ruleBroken();
           *report+=rda->timeString(state->start_time)+" "+event_name+" "+
             QObject::tr("Rule broken: ")+reasons.join(" ")+"\n";
           schedCL->restore();
@@ -1438,6 +1441,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
       return false;
     }
     if(rotation_reused) {
+      generation->rotationReused();
       *report+=rda->timeString(state->start_time)+" "+
         RotationReport(generation,pool_key,event_name,clockname,
                        selected_cart,limits,recent_titles,recent_artists,
@@ -1482,7 +1486,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     sql=QString("insert into `STACK_LINES` set ")+
       "`SERVICE_NAME`='"+RDEscapeString(svcname)+"',"+
       "`SCHEDULED_AT`=now(),"+
-      QString::asprintf("`SCHED_STACK_ID`=%u,",stackid)+
+      QString::asprintf("`SCHED_STACK_ID`=%u,",generation->nextStackId())+
       QString::asprintf("`CART`=%u,",schedCL->getItemCartNumber(schedpos))+
       "`ARTIST`='"+RDEscapeString(schedCL->getItemArtist(schedpos))+"',"+
       "`TITLE`='"+RDEscapeString(schedCL->getItemTitle(schedpos))+"'";
@@ -1545,6 +1549,7 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
   }
   else {
     // We don't have any carts to work with
+    generation->slotUnfilled();
     *report+=rda->timeString(state->start_time)+
       " "+QObject::tr("No carts found in group")+" "+schedGroup();
     if(!HaveCode().isEmpty()) {

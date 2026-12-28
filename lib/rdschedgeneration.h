@@ -15,7 +15,9 @@
 #define RDSCHEDGENERATION_H
 
 #include <QHash>
+#include <QDate>
 #include <QList>
+#include <QMap>
 #include <QRandomGenerator>
 #include <QSet>
 #include <QStringList>
@@ -71,6 +73,7 @@ class RDSchedGeneration
                                   int window) const;
   bool isReady(QString *err_msg) const;
   int nextStackId() const;
+  int nextHistoryPosition() const;
   unsigned selectCart(const QString &pool_key,const QList<unsigned> &members,
                       const QList<unsigned> &eligible,bool *reused,
                       QString *err_msg,
@@ -81,6 +84,13 @@ class RDSchedGeneration
               const QStringList &codes,QString *err_msg);
   bool canWrite(QString *err_msg) const;
   bool checkpoint(QString *err_msg);
+  bool useAirdate(const QDate &date,const QString &logname,
+                  const QMap<QDate,QString> &prior_logs,QString *err_msg);
+  bool finishAirdate(QString *err_msg);
+  void ruleBroken();
+  void rotationReused();
+  void slotUnfilled();
+  QString reportTotals() const;
   static bool applyNoReconnect(const QString &sql,QString *err_msg=NULL);
   static unsigned insertNoReconnect(const QString &sql,bool *ok,QString *err_msg=NULL);
   bool cleanupPartialWrite(unsigned log_line_id,unsigned stack_line_id,
@@ -105,6 +115,14 @@ class RDSchedGeneration
   QString load_error;
   QRandomGenerator rng;
   RDSchedulerServiceLock *lock;
+  QDate airdate;
+  QString dated_log;
+  QList<unsigned> dated_history_carts;
+  QString completed_log;
+  unsigned completed_line=0;
+  int rule_breaks=0;
+  int rotation_reuses=0;
+  int unfilled_slots=0;
   static bool test_seed_set;
   static unsigned test_seed;
 };

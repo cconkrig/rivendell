@@ -20,6 +20,7 @@
 
 #include <QApplication>
 #include <QMessageBox>
+#include <QSqlError>
 #include <memory>
 
 #include "rdapplication.h"
@@ -889,6 +890,55 @@ bool RDSvc::import(ImportSource src,const QDate &date,const QString &break_str,
 }
 
 
+bool RDSvc::PriorSchedulerLogs(const QDate &date,const QString &logname,
+                               QMap<QDate,QString> *logs,
+                               QString *err_msg) const
+{
+  const QString pattern=nameTemplate();
+  const int shelflife=defaultLogShelflife();
+  const bool airdate_expiry=logShelflifeOrigin()==OriginAirDate&&shelflife>=0;
+  QHash<QString,QDate> legacy_dates;
+  // Recognize legacy daily log names through the service's template. If a
+  // name repeats within the calendar window, it does not identify a date.
+  for(QDate day=date.addYears(-1);day<=date.addYears(1);day=day.addDays(1)) {
+    const QString name=RDDateDecode(pattern,day,svc_station,svc_config,
+                                    svc_name).toCaseFolded();
+    legacy_dates.insert(name,legacy_dates.contains(name) ? QDate() : day);
+  }
+  const QString sql=QString("select `NAME`,`SCHEDULER_AIRDATE`,`PURGE_DATE` "
+                            "from `LOGS` where `SERVICE`='%1' "
+                            "and `NAME`<>'%2' and `LOG_EXISTS`='Y' "
+                            "and `NEXT_ID`>0 and `ORIGIN_USER`='RDLogManager' "
+                            "order by `ORIGIN_DATETIME`,`NAME`").
+    arg(RDEscapeString(svc_name)).arg(RDEscapeString(logname));
+  RDSqlQuery q(sql,false);
+  if(!q.isActive()) {
+    *err_msg=tr("Unable to read saved scheduler log dates: %1").
+      arg(q.lastError().text());
+    return false;
+  }
+  while(q.next()) {
+    const QString name=q.value(0).toString();
+    QDate day=q.value(1).toDate();
+    if(!day.isValid()) {
+      const QDate expiry_date=q.value(2).toDate().addDays(-shelflife);
+      if(airdate_expiry&&expiry_date.isValid()&&
+         RDDateDecode(pattern,expiry_date,svc_station,svc_config,svc_name).
+         compare(name,Qt::CaseInsensitive)==0) {
+        day=expiry_date;
+      }
+      else {
+        day=legacy_dates.value(name.toCaseFolded());
+      }
+    }
+    if(day.isValid()&&day<date) {
+      logs->insert(day,name);
+    }
+  }
+  return true;
+}
+
+
 bool RDSvc::generateLog(const QDate &date,const QString &logname,
 			const QString &nextname,QString *report,RDUser *user,
 			QString *err_msg,RDSchedulerServiceLock *scheduler_lock)
@@ -920,8 +970,15 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
   const bool bypass=bypassMode();
   std::unique_ptr<RDSchedGeneration> generation;
   if(!bypass) {
+    QMap<QDate,QString> prior_logs;
+    if(!PriorSchedulerLogs(date,logname,&prior_logs,err_msg)) {
+      return false;
+    }
     generation.reset(new RDSchedGeneration(svc_name,scheduler_lock));
-    if(!generation->isReady(err_msg)||!generation->checkpoint(err_msg)) return false;
+    if(!generation->isReady(err_msg)||!generation->checkpoint(err_msg)||
+       !generation->useAirdate(date,logname,prior_logs,err_msg)) {
+      return false;
+    }
   }
 
   emit generationProgress(0);
@@ -1087,10 +1144,14 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
   log->setLinkState(RDLog::SourceTraffic,false);
   log->setNextId(count);
   log->setAutoRefresh(autoRefresh());
+  const bool finished=bypass||generation->finishAirdate(err_msg);
+  if(finished&&!bypass) {
+    *report+=generation->reportTotals();
+  }
   delete log;
   delete log_lock;
 
-  return true;
+  return finished;
 }
 
 

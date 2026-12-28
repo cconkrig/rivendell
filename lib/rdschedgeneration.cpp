@@ -12,10 +12,13 @@
 #include <climits>
 
 #include <QObject>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSqlError>
 
 #include "rddb.h"
 #include "rdescape_string.h"
+#include "rdlog_line.h"
 #include "rdschedgeneration.h"
 #include "rdschedrotationstore.h"
 
@@ -149,6 +152,131 @@ QList<RDSchedGeneration::History> RDSchedGeneration::separationHistory(
 bool RDSchedGeneration::isReady(QString *err_msg) const { if(!ready&&err_msg!=NULL) *err_msg=load_error; return ready; }
 int RDSchedGeneration::nextStackId() const { return next_stack_id; }
 
+int RDSchedGeneration::nextHistoryPosition() const
+{
+  return airdate.isValid() ? service_history.size()+1 : next_stack_id;
+}
+
+
+bool RDSchedGeneration::useAirdate(const QDate &date,const QString &logname,
+                                  const QMap<QDate,QString> &prior_logs,
+                                  QString *err_msg)
+{
+  if(!canWrite(err_msg)) {
+    return false;
+  }
+  airdate=date;
+  dated_log=logname;
+  QStringList names;
+  for(const QString &name : prior_logs) {
+    names << "'"+RDEscapeString(name)+"'";
+  }
+
+  QHash<QString,QList<History> > history_by_log;
+  QHash<unsigned,QStringList> codes;
+  if(!names.isEmpty()) {
+    RDSqlQuery rows(QString("select L.`LOG_NAME`,L.`ID`,C.`NUMBER`,"
+                            "C.`ARTIST`,C.`TITLE` from `LOG_LINES` L "
+                            "join `CART` C on C.`NUMBER`=L.`CART_NUMBER` "
+                            "where L.`LOG_NAME` in (%1) and L.`SOURCE`=%2 "
+                            "and L.`LINK_ID`=-1 "
+                            "and L.`TYPE` in (%3,%4) "
+                            "order by L.`LOG_NAME`,L.`COUNT`,L.`ID`").
+                    arg(names.join(",")).arg(RDLogLine::Music).
+                    arg(RDLogLine::Cart).arg(RDLogLine::Macro),false);
+    if(!rows.isActive()) {
+      *err_msg=QObject::tr("Unable to read saved scheduler selections: %1").
+        arg(rows.lastError().text());
+      return false;
+    }
+    while(rows.next()) {
+      History row={rows.value(1).toUInt(),rows.value(2).toUInt(),0,
+                   rows.value(3).toString().toLower().remove(' '),
+                   rows.value(4).toString().toLower().remove(' '),{}};
+      history_by_log[rows.value(0).toString()].push_back(row);
+    }
+    RDSqlQuery code_rows("select `CART_NUMBER`,`SCHED_CODE` "
+                         "from `CART_SCHED_CODES`",false);
+    if(!code_rows.isActive()) {
+      *err_msg=QObject::tr("Unable to read scheduled cart codes: %1").
+        arg(code_rows.lastError().text());
+      return false;
+    }
+    while(code_rows.next()) {
+      codes[code_rows.value(0).toUInt()] <<
+        code_rows.value(1).toString().trimmed().toUpper();
+    }
+  }
+
+  service_history.clear();
+  last_scheduled.clear();
+  QString last_log;
+  for(const QString &name : prior_logs) {
+    for(History row : history_by_log.value(name)) {
+      row.stack_id=nextHistoryPosition();
+      row.codes=codes.value(row.cart);
+      service_history.push_back(row);
+      dated_history_carts.push_back(row.cart);
+      last_scheduled[row.cart]=row.stack_id;
+      last_log=name;
+    }
+  }
+  if(service_history.isEmpty()||last_log!=completed_log||
+     service_history.last().id!=completed_line) {
+    // The persistent bag may reflect a later log. Rebuild each pool on first
+    // use from the saved selections before this airdate.
+    rotation=RDSchedRotation();
+    rotation.setLastSequence(next_stack_id-1);
+  }
+  completed_log.clear();
+  completed_line=0;
+  return true;
+}
+
+
+bool RDSchedGeneration::finishAirdate(QString *err_msg)
+{
+  if(!canWrite(err_msg)) {
+    return false;
+  }
+  const QString log_sql=QString(" where `LOG_NAME`='%1' and `SOURCE`=%2").
+    arg(RDEscapeString(dated_log)).arg(RDLogLine::Music);
+  RDSqlQuery q("select `ID` from `LOG_LINES`"+log_sql+
+               " order by `COUNT` desc,`ID` desc limit 1",false);
+  if(!q.isActive()) {
+    *err_msg=QObject::tr("Unable to identify the completed scheduler log: %1").
+      arg(q.lastError().text());
+    return false;
+  }
+  const QString sql=QString("update `LOGS` set `SCHEDULER_AIRDATE`='%1' "
+                            "where `NAME`='%2' and `SERVICE`='%3'").
+    arg(airdate.toString(Qt::ISODate)).arg(RDEscapeString(dated_log)).
+    arg(RDEscapeString(service_name));
+  if(!applyNoReconnect(sql,err_msg)) {
+    return false;
+  }
+  if(q.first()) {
+    completed_log=dated_log;
+    completed_line=q.value(0).toUInt();
+  }
+  return checkpoint(err_msg);
+}
+
+
+void RDSchedGeneration::ruleBroken() { rule_breaks++; }
+void RDSchedGeneration::rotationReused() { rotation_reuses++; }
+void RDSchedGeneration::slotUnfilled() { unfilled_slots++; }
+
+QString RDSchedGeneration::reportTotals() const
+{
+  if(rule_breaks==0&&rotation_reuses==0&&unfilled_slots==0) {
+    return QString();
+  }
+  return QObject::tr("\nScheduler totals\nRule breaks: %1\n"
+                     "Rotation reuse notices: %2\nUnfilled slots: %3\n").
+    arg(rule_breaks).arg(rotation_reuses).arg(unfilled_slots);
+}
+
 void RDSchedGeneration::loadRotation()
 {
   QByteArray state;
@@ -174,6 +302,11 @@ void RDSchedGeneration::loadRotation()
   // tables are MyISAM. Preparation saved the bag before that insert, so replay
   // consumes the recorded selection without starting another round.
   const int checkpoint_sequence=rotation.lastSequence();
+  if(checkpoint_sequence==next_stack_id-1) {
+    const QJsonObject checkpoint=QJsonDocument::fromJson(state).object();
+    completed_log=checkpoint.value("completed_log").toString();
+    completed_line=checkpoint.value("completed_line").toDouble();
+  }
   for(int i=0;i<service_history.size();i++) {
     const History &row=service_history.at(i);
     if(row.stack_id>checkpoint_sequence) {
@@ -191,7 +324,14 @@ void RDSchedGeneration::loadRotation()
 bool RDSchedGeneration::saveRotation(const RDSchedRotation &state,QString *err_msg)
 {
   if(!canWrite(err_msg)) return false;
-  if(RDSchedRotationStore::write(service_name,state.serialize(),err_msg)) {
+  QByteArray json=state.serialize();
+  if(!completed_log.isEmpty()) {
+    QJsonObject metadata=QJsonDocument::fromJson(json).object();
+    metadata.insert("completed_log",completed_log);
+    metadata.insert("completed_line",double(completed_line));
+    json=QJsonDocument(metadata).toJson(QJsonDocument::Compact);
+  }
+  if(RDSchedRotationStore::write(service_name,json,err_msg)) {
     return true;
   }
   ready=false;
@@ -230,6 +370,9 @@ unsigned RDSchedGeneration::selectCart(const QString &pool_key,
                                       *limits)
 {
   if(!canWrite(err_msg)) return 0;
+  if(airdate.isValid()) {
+    rotation.replayPool(pool_key,members,dated_history_carts);
+  }
   unsigned cart=rotation.select(pool_key,members,eligible,last_scheduled,
                                 &rng,reused,limits);
   // Persist round creation/membership changes before touching MyISAM rows.
@@ -243,9 +386,17 @@ bool RDSchedGeneration::record(unsigned cart,const QString &artist,const QString
   RDSchedRotation next_rotation=rotation;
   next_rotation.consume(cart);
   next_rotation.setLastSequence(next_stack_id);
+  completed_log.clear();
+  completed_line=0;
   if(!saveRotation(next_rotation,err_msg)) return false;
   rotation=next_rotation;
-  History row; row.id=0; row.cart=cart; row.stack_id=next_stack_id++; row.artist=artist; row.title=title; row.codes=codes; service_history.push_back(row); last_scheduled[cart]=row.stack_id;
+  History row={0,cart,nextHistoryPosition(),artist,title,codes};
+  next_stack_id++;
+  service_history.push_back(row);
+  last_scheduled[cart]=row.stack_id;
+  if(airdate.isValid()) {
+    dated_history_carts.push_back(cart);
+  }
   return true;
 }
 void RDSchedGeneration::setTestSeed(unsigned seed) { test_seed_set=true; test_seed=seed; }
