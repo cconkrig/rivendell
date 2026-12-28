@@ -1329,6 +1329,8 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     }
     const QList<RDSchedGeneration::History> &history=generation->history();
     QHash<QString,QStringList> code_reasons;
+    bool checked_voice_track=false;
+    int voice_track_line=0;
     for(const RDSchedGeneration::Rule &rule : rules) {
       const int range=rule.max_row+rule.min_wait;
       QStringList reasons;
@@ -1389,6 +1391,41 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
               arg(clockname,rule.code,code,
                   generation->cartLabel(history.last().cart));
           }
+        }
+      }
+      if(rule.not_after_voice_track) {
+        if(!checked_voice_track) {
+          // Inspect the log, since markers and fixed audio are absent from
+          // the scheduler selection history.
+          const QString sql=QString("select `TYPE`,`SOURCE`,`COUNT` from "
+                                    "`LOG_LINES` where `LOG_NAME`='%1' "
+                                    "and `COUNT`<%2 and `TYPE` in "
+                                    "(%3,%4,%5,%6,%7,%8) "
+                                    "order by `COUNT` desc limit 1").
+            arg(RDEscapeString(logname)).arg(state->count).
+            arg(RDLogLine::Cart).arg(RDLogLine::Track).arg(RDLogLine::Macro).
+            arg(RDLogLine::MusicLink).arg(RDLogLine::TrafficLink).
+            arg(RDLogLine::Chain);
+          RDSqlQuery q(sql,false);
+          if(!q.isActive()) {
+            *report+=QObject::tr("Unable to check the previous log event: "
+                                 "%1").
+              arg(q.lastError().text())+"\n";
+            delete schedCL;
+            delete local_generation;
+            delete local_lock;
+            return false;
+          }
+          if(q.first()&&(q.value(0).toInt()==RDLogLine::Track||
+                         q.value(1).toInt()==RDLogLine::Tracker)) {
+            voice_track_line=q.value(2).toInt()+1;
+          }
+          checked_voice_track=true;
+        }
+        if(voice_track_line>0) {
+          reasons << QObject::tr("Clock %1 forbids %2 after a voice track. "
+                                 "Voice track at log line %3.").
+            arg(clockname,rule.code).arg(voice_track_line);
         }
       }
       if(!reasons.isEmpty()) {

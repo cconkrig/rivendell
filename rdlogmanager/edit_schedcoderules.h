@@ -22,6 +22,7 @@
 #ifndef EDIT_SCHEDCODERULES_H
 #define EDIT_SCHEDCODERULES_H
 
+#include <QCheckBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -63,6 +64,7 @@ class EditSchedCodeRules : public RDDialog
   QSpinBox *edit_max_row_spin;
   QSpinBox *edit_min_wait_spin;
   RDComboBox *edit_notafter_boxes[3];
+  QCheckBox *edit_voice_track_check;
   RDSchedCodeListModel *edit_schedcodes_model;
   QLabel *edit_code_label;
   unsigned edit_rule_id;

@@ -92,6 +92,13 @@ waiting carts and the specific restrictions on each one.
 An early reuse and a same-day repeat are different. A song can return in
 the next round on the same date once its separation has elapsed.
 
+In the clock's **Edit Rules for Code** dialog, **Or after a voice track**
+also blocks that code after a voice-track marker or recording in the log.
+Text markers do not interrupt that transition. Intervening audio does.
+If the rule eliminates all candidates, the generator fills the slot and
+reports the rule break with the voice track's log line. Voice tracks added
+after generation do not cause an automatic reschedule.
+
 The totals count actual rule relaxations, rotation reuse notices, and unfilled
 slots independently. The detail lines below a reuse are not rule breaks.
 
@@ -113,8 +120,10 @@ pool from the retained earlier logs. Existing later logs are left as saved.
 Run this branch's `rddbmgr --modify` before using its log generator. It creates
 `RDX_9F3A2D71_SCHED_ROTATION` even if the upstream schema is already 377. Fresh
 database creation reaches the same path. The migration adds a nullable
-`LOGS.SCHEDULER_AIRDATE` column without backfilling saved logs. Re-running the
-migration validates and preserves existing state. The neutral extension prefix and fixed namespace
+`LOGS.SCHEDULER_AIRDATE` column without backfilling saved logs, and adds
+`RULE_LINES.NOT_AFTER_VOICE_TRACK` with the condition off by default.
+Re-running the migration validates and preserves existing state. The neutral
+extension prefix and fixed namespace
 suffix minimize accidental naming collisions; absolute future uniqueness
 cannot be guaranteed.
 

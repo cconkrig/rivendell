@@ -122,9 +122,22 @@ const QList<RDSchedGeneration::Rule> &RDSchedGeneration::rules(const QString &cl
 {
   if(clock_rules.contains(clock_name)) return clock_rules[clock_name];
   QList<Rule> rows;
-  RDSqlQuery *q=new RDSqlQuery(QString("select `CODE`,`MAX_ROW`,`MIN_WAIT`,`NOT_AFTER`,`OR_AFTER`,`OR_AFTER_II` from `RULE_LINES` where `CLOCK_NAME`='")+RDEscapeString(clock_name)+"'",false);
+  RDSqlQuery *q=new RDSqlQuery(
+    QString("select `CODE`,`MAX_ROW`,`MIN_WAIT`,`NOT_AFTER`,`OR_AFTER`,"
+            "`OR_AFTER_II`,`NOT_AFTER_VOICE_TRACK` from `RULE_LINES` "
+            "where `CLOCK_NAME`='%1'").arg(RDEscapeString(clock_name)),false);
   if(!q->isActive()) { ready=false; load_error=q->lastError().text(); }
-  while(q->next()) { Rule row; row.code=q->value(0).toString().trimmed().toUpper(); row.max_row=q->value(1).toInt(); row.min_wait=q->value(2).toInt(); row.not_after=q->value(3).toString().trimmed().toUpper(); row.or_after=q->value(4).toString().trimmed().toUpper(); row.or_after_ii=q->value(5).toString().trimmed().toUpper(); rows.push_back(row); }
+  while(q->next()) {
+    Rule row;
+    row.code=q->value(0).toString().trimmed().toUpper();
+    row.max_row=q->value(1).toInt();
+    row.min_wait=q->value(2).toInt();
+    row.not_after=q->value(3).toString().trimmed().toUpper();
+    row.or_after=q->value(4).toString().trimmed().toUpper();
+    row.or_after_ii=q->value(5).toString().trimmed().toUpper();
+    row.not_after_voice_track=q->value(6).toInt()!=0;
+    rows.push_back(row);
+  }
   delete q; clock_rules.insert(clock_name,rows); return clock_rules[clock_name];
 }
 

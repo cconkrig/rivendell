@@ -62,6 +62,7 @@ class RDSchedGeneration
     QString not_after;
     QString or_after;
     QString or_after_ii;
+    bool not_after_voice_track;
   };
   explicit RDSchedGeneration(const QString &service_name,
                              RDSchedulerServiceLock *service_lock=NULL);

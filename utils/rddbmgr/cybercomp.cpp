@@ -38,21 +38,25 @@ bool MigrateTimedPad(QString *err_msg)
 }
 
 
-bool MigrateSchedulerAirdate(QString *err_msg)
+bool EnsureSchedulerColumn(const QString &table,const QString &name,
+                           const QString &type,const QString &definition,
+                           QString *err_msg)
 {
-  RDSqlQuery column("select `DATA_TYPE` from `information_schema`.`COLUMNS` "
-                    "where `TABLE_SCHEMA`=database() and `TABLE_NAME`='LOGS' "
-                    "and `COLUMN_NAME`='SCHEDULER_AIRDATE'",false);
+  RDSqlQuery column(QString("select `DATA_TYPE` from "
+                           "`information_schema`.`COLUMNS` where "
+                           "`TABLE_SCHEMA`=database() and `TABLE_NAME`='%1' "
+                           "and `COLUMN_NAME`='%2'").arg(table,name),false);
   if(!column.isActive()) {
-    *err_msg="unable to inspect scheduler airdate: "+column.lastError().text();
+    *err_msg="unable to inspect "+table+"."+name+": "+
+      column.lastError().text();
     return false;
   }
   if(!column.first()) {
-    return RDSqlQuery::apply("alter table `LOGS` add `SCHEDULER_AIRDATE` "
-                             "date null default null",err_msg);
+    return RDSqlQuery::apply(QString("alter table `%1` add `%2` %3 %4").
+                             arg(table,name,type,definition),err_msg);
   }
-  if(column.value(0).toString()!="date") {
-    *err_msg="invalid scheduler airdate column in LOGS";
+  if(column.value(0).toString()!=type) {
+    *err_msg="invalid scheduler column "+table+"."+name;
     return false;
   }
   return true;
@@ -88,7 +92,10 @@ bool MainObject::MigrateCyberComp(QString *err_msg)
   if(!RDSchedRotationStore::createTable(err_msg)) {
     return false;
   }
-  if(!MigrateSchedulerAirdate(err_msg)) {
+  if(!EnsureSchedulerColumn("LOGS","SCHEDULER_AIRDATE","date",
+                            "null default null",err_msg)||
+     !EnsureSchedulerColumn("RULE_LINES","NOT_AFTER_VOICE_TRACK","tinyint",
+                            "not null default 0",err_msg)) {
     return false;
   }
   if(current==0) {

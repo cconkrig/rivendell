@@ -25281,3 +25281,7 @@
 	  cart group and retain that history during stack maintenance.
 	* Use saved scheduler selections from earlier airdates when generating
 	  logs. Count rule breaks separately from reuse and unfilled slots.
+
+2026-12-28
+	* Added an optional clock rule to avoid a scheduler code directly after
+	  a voice-track marker or recording, with the standard rule fallback.

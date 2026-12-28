@@ -244,7 +244,14 @@ void SchedRulesModel::updateRow(int row,RDSqlQuery *q)
   texts.push_back(q->value(5));
 
   // Or after
-  texts.push_back(q->value(6));
+  QStringList last_conditions;
+  if(!q->value(6).toString().isEmpty()) {
+    last_conditions << q->value(6).toString();
+  }
+  if(q->value(8).toInt()!=0) {
+    last_conditions << tr("Voice Track");
+  }
+  texts.push_back(last_conditions.join(", "));
 
   // Description
   texts.push_back(q->value(7));
@@ -263,7 +270,8 @@ QString SchedRulesModel::sqlFields() const
     "`RULE_LINES`.`NOT_AFTER`,"+     // 04
     "`RULE_LINES`.`OR_AFTER`,"+      // 05
     "`RULE_LINES`.`OR_AFTER_II`,"+   // 06
-    "`SCHED_CODES`.`DESCRIPTION` "+  // 07
+    "`SCHED_CODES`.`DESCRIPTION`,"+  // 07
+    "`RULE_LINES`.`NOT_AFTER_VOICE_TRACK` "+  // 08
     "from `SCHED_CODES` left join `RULE_LINES` "+
     "on `SCHED_CODES`.`CODE`=`RULE_LINES`.`CODE` ";
 

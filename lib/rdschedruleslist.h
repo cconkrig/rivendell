@@ -49,6 +49,7 @@ class RDSchedRulesList
   QString* not_after;
   QString* or_after;
   QString* or_after_II;
+  bool* not_after_voice_track;
   QString* description;
 };
 

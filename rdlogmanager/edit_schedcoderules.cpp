@@ -84,6 +84,10 @@ EditSchedCodeRules::EditSchedCodeRules(QWidget* parent)
   edit_notafter_boxes[2]->setDuplicatesEnabled(false);
   edit_notafter_boxes[2]->setModel(edit_schedcodes_model);
 
+  edit_voice_track_check=new QCheckBox(tr("Or after a voice track"),this);
+  edit_voice_track_check->setToolTip(
+    tr("Includes scheduled voice-track markers and recorded voice tracks."));
+
   //
   // OK Button
   //
@@ -111,7 +115,7 @@ EditSchedCodeRules::~EditSchedCodeRules()
 
 QSize EditSchedCodeRules::sizeHint() const
 {
-  return QSize(500,300);
+  return QSize(500,330);
 } 
 
 
@@ -132,7 +136,8 @@ int EditSchedCodeRules::exec(unsigned rule_id)
     "`RULE_LINES`.`MIN_WAIT`,"+      // 02
     "`RULE_LINES`.`NOT_AFTER`,"+     // 03
     "`RULE_LINES`.`OR_AFTER`,"+      // 04
-    "`RULE_LINES`.`OR_AFTER_II` "+   // 05
+    "`RULE_LINES`.`OR_AFTER_II`,"+  // 06
+    "`RULE_LINES`.`NOT_AFTER_VOICE_TRACK` "+  // 07
     "from `RULE_LINES` left join `SCHED_CODES` "+
     "on `RULE_LINES`.`CODE`=`SCHED_CODES`.`CODE` "+
     QString::asprintf("where `RULE_LINES`.`ID`=%u",rule_id);
@@ -147,6 +152,7 @@ int EditSchedCodeRules::exec(unsigned rule_id)
     }
     edit_max_row_spin->setValue(q->value(2).toUInt());
     edit_min_wait_spin->setValue(q->value(3).toUInt());
+    edit_voice_track_check->setChecked(q->value(7).toInt()!=0);
     for(int i=0;i<3;i++) {
       if(q->value(4+i).toString().isEmpty()) {
 	edit_notafter_boxes[i]->setCurrentText(tr("[none]"));
@@ -172,6 +178,8 @@ void EditSchedCodeRules::okData()
 
   QString sql=QString("update `RULE_LINES` set ")+
     QString::asprintf("`MAX_ROW`=%u,",edit_max_row_spin->value())+
+    QString::asprintf("`NOT_AFTER_VOICE_TRACK`=%d,",
+                      edit_voice_track_check->isChecked())+
     QString::asprintf("`MIN_WAIT`=%u,",edit_min_wait_spin->value());
   for(int i=0;i<3;i++) {
     if(edit_notafter_boxes[i]->currentText()!=tr("[none]")&&
@@ -227,6 +235,7 @@ void EditSchedCodeRules::resizeEvent(QResizeEvent *e)
 
   edit_or_after_label_II->setGeometry(30,170,160,20);
   edit_notafter_boxes[2]->setGeometry(200,170,180,30);
+  edit_voice_track_check->setGeometry(200,211,270,25);
 
   edit_ok_button->
     setGeometry(size().width()-180,size().height()-60,80,50);

@@ -365,6 +365,9 @@ void EditClock::schedRules()
 		       &rules_modified,this);
   dialog->exec();
   
+  // Rule edits are written directly by the dialog. Keep Save As current.
+  delete sched_rules_list;
+  sched_rules_list=new RDSchedRulesList(clock_name,rda->config());
   if(edit_clocks_model->getArtistSep()!=edit_artistsep) {
     edit_modified=true;
   }

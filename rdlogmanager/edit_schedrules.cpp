@@ -149,7 +149,8 @@ void EditSchedRules::importData()
     "MIN_WAIT,"+     // 03
     "NOT_AFTER,"+    // 04
     "OR_AFTER,"+     // 05
-    "OR_AFTER_II "+  // 06
+    "OR_AFTER_II,"+  // 06
+    "NOT_AFTER_VOICE_TRACK "+  // 07
     "from RULE_LINES where "+
     "CLOCK_NAME=\""+RDEscapeString(src_clockname)+"\" "+
     "order by CODE";
@@ -157,6 +158,7 @@ void EditSchedRules::importData()
   q=new RDSqlQuery(sql);
   while(q->next()) {
     sql=QString("update RULE_LINES set ");
+    sql+=QString::asprintf("NOT_AFTER_VOICE_TRACK=%d,",q->value(7).toInt());
     if(q->value(2).isNull()) {
       sql+="MAX_ROW=null,";
     }

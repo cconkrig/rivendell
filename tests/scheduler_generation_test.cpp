@@ -693,6 +693,62 @@ static bool CodeWaitReport()
 }
 
 
+static bool VoiceTrackRuleCase(int scenario)
+{
+  const QString service=QString("TSTVT%1").arg(scenario);
+  const bool enabled=scenario!=4;
+  const bool recorded=scenario==1;
+  const bool intervening_cart=scenario==2;
+  const bool forced=scenario==3;
+  if(!Exec(QString("insert into `RULE_LINES` set `CLOCK_NAME`='%1',"
+                   "`CODE`='RULE',`MAX_ROW`=99,`MIN_WAIT`=0,"
+                   "`NOT_AFTER_VOICE_TRACK`=%2").arg(service).arg(enabled))||
+     !Exec(QString("insert into `LOG_LINES` (`LOG_NAME`,`LINE_ID`,`COUNT`,"
+                   "`TYPE`,`SOURCE`,`CART_NUMBER`,`TIME_TYPE`,`TRANS_TYPE`) "
+                   "values ('%1',0,0,%2,%3,%4,0,0),('%1',1,1,1,3,0,0,0)").
+           arg(service).arg(recorded ? RDLogLine::Cart : RDLogLine::Track).
+           arg(recorded ? RDLogLine::Tracker : RDLogLine::Template).
+           arg(recorded ? 902003 : 0))||
+     (intervening_cart&&
+      !Exec(QString("insert into `LOG_LINES` set `LOG_NAME`='%1',"
+                    "`LINE_ID`=2,`COUNT`=2,`TYPE`=0,`SOURCE`=3,"
+                    "`CART_NUMBER`=902003,`TIME_TYPE`=0,`TRANS_TYPE`=0").
+            arg(service)))||
+     !InsertHistory(service,1,902002,"safe","safe","SAFE")) {
+    return false;
+  }
+  QString error;
+  RDSchedulerServiceLock lock(service,&error);
+  RDSchedGeneration generation(service,&lock);
+  RDEventLine event(NULL);
+  if(!LoadRuleEvent(&event,service)) {
+    return false;
+  }
+  if(forced) {
+    event.setHaveCode("RULE");
+  }
+  QString report;
+  if(!event.generateLog(service,service,service,&report,&generation)) {
+    return false;
+  }
+  if(forced) {
+    return Expect(LastScheduledCart(service)==902001&&
+                  report.count("Rule broken:")==1&&
+                  report.contains("Voice track at log line 1")&&
+                  generation.reportTotals().contains("Rule breaks: 1\n"),
+                  "unavoidable voice-track rule break fills and reports");
+  }
+  if(enabled&&!intervening_cart) {
+    return Expect(LastScheduledCart(service)==902002&&
+                  report.contains("Voice track at log line 1")&&
+                  generation.reportTotals().contains("Rule breaks: 0\n"),
+                  "voice track filters a waiting cart past a text marker");
+  }
+  return Expect(LastScheduledCart(service)==902001&&report.isEmpty(),
+                "disabled rule or intervening audio permits the cart");
+}
+
+
 static bool AirdateHistoryCase()
 {
   const QDate date(2026,12,28);
@@ -827,6 +883,9 @@ int main(int argc,char *argv[])
     }
   }
   if(!AirdateHistoryCase()) return 1;
+  for(int scenario=0;scenario<5;scenario++) {
+    if(!VoiceTrackRuleCase(scenario)) return 1;
+  }
   RDSchedGeneration::setTestSeed(17);
   for(unsigned i=0;i<3;i++) {
     const QString artist=i==0 ? "Amy Grant" : i==1 ? "fillerartist" : "safeartist";

@@ -44,6 +44,7 @@ RDSchedRulesList::RDSchedRulesList(QString clockname,RDConfig *config)
   not_after = new QString[itemcounter];
   or_after = new QString[itemcounter];
   or_after_II = new QString[itemcounter];
+  not_after_voice_track = new bool[itemcounter];
   description = new QString[itemcounter];
     
   for (int i=0; i<itemcounter; i++){
@@ -55,7 +56,8 @@ RDSchedRulesList::RDSchedRulesList(QString clockname,RDConfig *config)
       "`MIN_WAIT`,"+     // 01
       "`NOT_AFTER`,"+    // 02
       "`OR_AFTER`,"+     // 03
-      "`OR_AFTER_II` "+  // 04
+      "`OR_AFTER_II`,"+  // 04
+      "`NOT_AFTER_VOICE_TRACK` "+  // 05
       "from `RULE_LINES` where "+
       "`CLOCK_NAME`='"+RDEscapeString(clockname)+"' && "+
       "`CODE`='"+RDEscapeString(sched_code[i])+"'";
@@ -66,6 +68,7 @@ RDSchedRulesList::RDSchedRulesList(QString clockname,RDConfig *config)
       not_after[i] = q1->value(2).toString();
       or_after[i] = q1->value(3).toString();
       or_after_II[i] = q1->value(4).toString();
+      not_after_voice_track[i] = q1->value(5).toInt()!=0;
     }
     else {
       max_row[i] = 1;
@@ -73,6 +76,7 @@ RDSchedRulesList::RDSchedRulesList(QString clockname,RDConfig *config)
       not_after[i] = "";
       or_after[i] = "";
       or_after_II[i] = "";
+      not_after_voice_track[i] = false;
     }
     delete q1;
   }
@@ -87,6 +91,7 @@ RDSchedRulesList::~RDSchedRulesList()
   delete []not_after;
   delete []or_after;
   delete []or_after_II;
+  delete []not_after_voice_track;
   delete []description;
 }
 
@@ -155,6 +160,8 @@ void RDSchedRulesList::Save(QString clockname)
       "`CODE`='"+RDEscapeString(sched_code[i])+"',"+
       QString::asprintf("`MAX_ROW`=%d,",max_row[i])+
       QString::asprintf("`MIN_WAIT`=%d,",min_wait[i])+
+      QString::asprintf("`NOT_AFTER_VOICE_TRACK`=%d,",
+                        not_after_voice_track[i])+
       "`NOT_AFTER`='"+RDEscapeString(not_after[i])+"',"+
       "`OR_AFTER`='"+RDEscapeString(or_after[i])+"',"+
       "`OR_AFTER_II`='"+RDEscapeString(or_after_II[i])+"'";
