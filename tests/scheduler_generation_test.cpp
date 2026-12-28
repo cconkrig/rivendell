@@ -277,10 +277,14 @@ static bool ScopedSeparationCase(int scenario,bool artist)
   const QString clock=service+"CLK";
   const QString code=QString("SEL%1").arg(scenario);
   const int filters=scenario%3;
+  // With code filters, cart 4 is in a different pool of the same group.
+  // The unfiltered case instead uses the cart banned by this clock.
+  const int other_pool=filters>0 ? 4 : 6;
   for(int i=0;i<7;i++) {
     const bool outside=i==5||(i==4&&filters==0);
     const QString category=outside ? "OUTSIDE" : group;
-    const QString who=i<2 ? "recentartist" : QString("artist%1").arg(i);
+    const QString who=i<2||(artist&&i==other_pool) ?
+      "recentartist" : QString("artist%1").arg(i);
     // The only safe song shares the title, but has a different artist.
     const QString title=i<3 ? "recenttitle" : QString("title%1").arg(i);
     if(!Exec(QString("insert into `CART` set `NUMBER`=%1,`TYPE`=1,"
@@ -319,20 +323,24 @@ static bool ScopedSeparationCase(int scenario,bool artist)
     return false;
   }
   // A broader event sharing this category must not replace the narrow scope.
-  if(!Exec(QString("insert into `EVENTS` set `NAME`='%1W',"
+  if(!artist&&!Exec(QString("insert into `EVENTS` set `NAME`='%1W',"
                    "`SCHED_GROUP`='%2',`TITLE_SEP`=4,`ARTIST_SEP`=4").
            arg(service,group))) {
     return false;
   }
+  const unsigned earlier_cart=artist ? base+other_pool : base;
+  const QString earlier_title=artist ? QString("title%1").arg(other_pool) :
+    "recenttitle";
   if(!InsertHistory(service,1,base+2,"artist2","recenttitle",code)||
-     !InsertHistory(service,2,base,"recentartist","recenttitle",code)||
-     !InsertHistory(service,3,base,"recentartist","recenttitle",code)||
+     !InsertHistory(service,2,earlier_cart,"recentartist",earlier_title,code)||
+     !InsertHistory(service,3,earlier_cart,"recentartist",earlier_title,code)||
      !InsertHistory(service,4,base+3,"artist3","title3",code)||
      !InsertHistory(service,5,base+3,"artist3","title3",code)) {
     return false;
   }
   for(int i=0;i<30;i++) {
-    if(!InsertHistory(service,6+i,base+4+i%3,"noise","noise",code)) {
+    const unsigned noise_cart=artist ? base+5 : base+4+i%3;
+    if(!InsertHistory(service,6+i,noise_cart,"noise","noise",code)) {
       return false;
     }
   }
@@ -387,30 +395,40 @@ static bool ScopedSeparationCase(int scenario,bool artist)
     if(!Expect(event.generateLog("TSTSCOPELOG",service,clock,&report,
                                  &generation),"filtered event generates")||
        !Expect(generation.history().last().cart==base+2,
-               "separation uses the event category "
-               "and complete code filter")||
+               "separation excludes the blocked song or artist")||
        !Expect(!report.contains("Rule broken:"),
                "filtered separation finds a safe title/artist")||
        !Expect(report.contains("Rotation reuse: "+service)&&
                report.contains(clock)&&report.contains("selection #3")&&
                report.contains(QString::number(base+1))&&
                report.contains(QString::number(base+2))&&
+               report.contains(QString::number(earlier_cart))&&
                report.contains("Still needed: 2")&&
-               report.contains(artist ? "Artist separation 4" :
-                               "Title separation 4"),
+               (artist ? report.contains("Artist separation 4")&&
+                report.contains("picks in this cart group") :
+                report.contains("Title separation 4")),
                "reuse identifies conflict, rule, wait and fallback")) {
       fprintf(stderr,"scope=%d report=%s\n",scenario,
               report.toUtf8().constData());
       return false;
     }
   }
-  unsigned duplicate=StackRowId(service,4);
+  if(artist&&
+     (!InsertHistory(service,37,earlier_cart,"recentartist",earlier_title,
+                     code)||
+      !InsertHistory(service,38,earlier_cart,"recentartist",earlier_title,
+                     code))) {
+    return false;
+  }
+  const unsigned duplicate=StackRowId(service,artist ? 37 : 4);
+  const int outside_start=artist ? 39 : 37;
   for(int i=0;i<1000;i++) {
-    if(!InsertHistory(service,37+i,base+5,"outside","outside",code)) {
+    if(!InsertHistory(service,outside_start+i,base+5,"outside","outside",
+                      code)) {
       return false;
     }
   }
-  state.insert("last_sequence",1036);
+  state.insert("last_sequence",outside_start+999);
   if(!RDSchedRotationStore::write(service,
        QJsonDocument(state).toJson(QJsonDocument::Compact),&error)||
      !Expect(RDSchedHistoryRetention::purge(&error),
@@ -418,7 +436,7 @@ static bool ScopedSeparationCase(int scenario,bool artist)
      !Expect(RowExists("STACK_LINES",duplicate)&&
              StackCodeCount(duplicate)==1,
              "maintenance keeps duplicate history "
-             "for each filtered window")) {
+             "for each separation window")) {
     return false;
   }
   if(!Exec(QString("insert into `CART` set `NUMBER`=%1,`TYPE`=1,"
@@ -444,7 +462,7 @@ static bool ScopedSeparationCase(int scenario,bool artist)
              "filtered event resumes after maintenance")||
      !Expect(restarted.history().last().cart==base+8&&
              !report.contains("Rule broken:"),
-             "restart preserves the event's filtered artist/title window")) {
+             "restart preserves the event's artist or title window")) {
     return false;
   }
   printf("scope %d: category, %d required codes, permanent ban, %s, "

@@ -164,7 +164,7 @@ bool RDSchedHistoryRetention::purge(QString *err_msg)
   }
   delete q;
 
-  // Keep a separate selection-count window for every event/clock pool.
+  // Keep artist history by cart group and title history by event/clock pool.
   // Candidate filters use the same code matcher as log generation.
   auto scopeError=[&](const QString &part) {
     error_text="PurgeStacks() aborted: could not read "+part+": "+
@@ -210,6 +210,26 @@ bool RDSchedHistoryRetention::purge(QString *err_msg)
   }
   delete q;
   QHash<QString,SeparationWindow> scopes;
+  auto retainWindow=[&](QList<unsigned> members,int length) {
+    if(length<=0||members.isEmpty()) {
+      return;
+    }
+    std::sort(members.begin(),members.end());
+    QString key;
+    for(unsigned number:members) {
+      key+=QString::number(number)+",";
+    }
+    if(!scopes.contains(key)) {
+      SeparationWindow window;
+      window.carts=QSet<unsigned>(members.begin(),members.end());
+      window.length=length;
+      scopes.insert(key,window);
+    }
+    else {
+      scopes[key].length=qMax(scopes[key].length,length);
+    }
+  };
+  QHash<QString,int> artist_windows;
   q=new RDSqlQuery("select `EVENTS`.`SCHED_GROUP`,`HAVE_CODE`,`HAVE_CODE2`,"
     "case when `TITLE_SEP` between -1 and 50000 then `TITLE_SEP` "
     "else 100 end,case when `ARTIST_SEP` between -1 and 50000 "
@@ -220,12 +240,16 @@ bool RDSchedHistoryRetention::purge(QString *err_msg)
     return scopeError("event separation filters");
   }
   while(q->next()) {
-    const int length=qMax(q->value(3).toInt(),q->value(4).toInt());
-    if(length<=0) {
+    const int title_window=q->value(3).toInt();
+    const int artist_window=q->value(4).toInt();
+    const QString category=q->value(0).toString().trimmed().toUpper();
+    if(artist_window>artist_windows.value(category)) {
+      artist_windows.insert(category,artist_window);
+    }
+    if(title_window<=0) {
       continue;
     }
     RDSchedCartList candidates;
-    const QString category=q->value(0).toString().trimmed().toUpper();
     for(unsigned number:categories.value(category)) {
       candidates.insertItem(number,0,0,QString(),QString(),
                             codes.value(number));
@@ -242,26 +266,12 @@ bool RDSchedHistoryRetention::purge(QString *err_msg)
           q->value(5).toString().trimmed().toUpper())) {
       candidates.removeWithCode(code);
     }
-    QList<unsigned> members=candidates.cartNumbers();
-    if(members.isEmpty()) {
-      continue;
-    }
-    std::sort(members.begin(),members.end());
-    QString key;
-    for(unsigned number:members) {
-      key+=QString::number(number)+",";
-    }
-    if(!scopes.contains(key)) {
-      SeparationWindow window;
-      window.carts=QSet<unsigned>(members.begin(),members.end());
-      window.length=length;
-      scopes.insert(key,window);
-    }
-    else {
-      scopes[key].length=qMax(scopes[key].length,length);
-    }
+    retainWindow(candidates.cartNumbers(),title_window);
   }
   delete q;
+  for(auto it=artist_windows.constBegin();it!=artist_windows.constEnd();++it) {
+    retainWindow(categories.value(it.key()),it.value());
+  }
   const QList<SeparationWindow> windows=scopes.values();
 
   QStringList services;

@@ -25275,3 +25275,7 @@
 	  Kept the upstream Rivendell schema at 377.
 	* Accepted optional per-line segue gain in RDXport SaveLog so
 	  RivenView can preserve the outgoing fade across edits.
+
+2026-12-27
+	* Apply scheduler artist separation across pools in the event's
+	  cart group and retain that history during stack maintenance.

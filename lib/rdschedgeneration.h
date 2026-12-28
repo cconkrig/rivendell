@@ -66,7 +66,7 @@ class RDSchedGeneration
   const QList<Cart> &carts(const QString &group_name);
   const QList<Rule> &rules(const QString &clock_name);
   const QList<History> &history() const;
-  // Count selections from this event's category/code-filtered pool.
+  // Count selections from the supplied cart group or filtered pool.
   QList<History> separationHistory(const QSet<unsigned> &members,
                                   int window) const;
   bool isReady(QString *err_msg) const;

@@ -23,27 +23,26 @@ from the pool do not split it when clocks change. Clock names and transient
 artist/title/code restrictions do not create new rotations. Those restrictions
 filter which waiting song can be used right now.
 
-Title and artist separation count selections from the pool configured for
-that clock event: its selected category (scheduler group), both required
-scheduler-code filters when set, and the clock's permanent code exclusions.
-All required codes must match. Category names have no special treatment.
-Selections outside that pool do not advance its separation windows. Temporary
-artist/title/code-rule restrictions still leave the underlying pool unchanged.
+Title separation counts selections from the event's filtered pool. Artist
+separation counts selections from the event's whole scheduler group across
+all pools for the service. A cart picked by a different code filter in the
+same group can block a subsequent pick of that artist. Selections from other
+groups fall outside the artist window. Each event sets its own window length.
 
 Those windows remain in effect when an exhausted bag refills. A cart selected
 late in one rotation cannot return early in the next until its configured
 separation permits it. The unit is selections, so the
 elapsed time varies. The generator still reports any rule it has to relax
 when no candidates remain. A refill itself never relaxes separation.
-Maintenance retains the full required history for each distinct filtered pool,
-including duplicate selections, so restarts and overnight cleanup preserve the
-same counts. Overlapping broad and narrow filters retain independent windows.
+Maintenance retains the required history for each filtered title pool and
+each artist group, including duplicate selections, so restarts and overnight
+cleanup preserve the same counts.
 Deploy the updated library and maintenance executable together. No additional
 schema or rotation-state format change is required.
 
-History membership uses the current category/code-filtered cart pool, matching
-normal candidate selection. Required-code comparison ignores case and surrounding
-spaces, as it does during generation. Title separation compares **both**
+History uses current cart group membership and the current code filters for
+title pools. Required-code comparison ignores case and surrounding spaces.
+Title separation compares **both**
 artist and title, ignoring case and spaces. Two recordings of “With You” by
 different artists can both qualify. Separate carts with the same artist and
 title share a wait. This also means covers with different artist credits no
@@ -79,8 +78,9 @@ waiting carts and the specific restrictions on each one.
 
 * For title or artist separation, compare the earlier cart and selection
   number with the waiting cart. The report gives the configured separation,
-  how many intervening selections in this pool have occurred and how many
-  more are needed. Review the event and the carts’ artist and title fields.
+  how many intervening selections have occurred and how many more are
+  needed. It counts the filtered pool for titles and the cart group for
+  artists. Review the event and the carts’ artist and title fields.
 * For a code limit, review the named clock’s maximum and minimum wait.
   The report gives the service selections needed before the blocking
   match expires, assuming no further matches. It lists all triggering
@@ -158,9 +158,10 @@ membership changes, permanent bans, irrelevant clock bans, all-banned rule
 relaxation, persisted-state validation, and failed writes/recovery.
 
 The music-separation regression reproduces the Baby, Baby boundary case with
-264 intervening songs and 162 imaging selections. Further cases cover title
-and artist windows after maintenance/restart, multiple rotations with imaging
-between songs, and preservation of intentional copied log rows.
+264 intervening songs and 162 imaging selections. Further cases cover
+cross-pool artist conflicts and their retention after maintenance and restart,
+filtered title windows, multiple rotations with imaging between songs,
+and preservation of intentional copied log rows.
 
 ### FGR clock replay
 

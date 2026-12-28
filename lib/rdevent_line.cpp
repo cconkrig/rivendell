@@ -1071,7 +1071,8 @@ static QString RotationReport(
   const RDSchedGeneration *generation,const QString &pool,
   const QString &event,const QString &clock,unsigned selected,
   const RDSchedRotation::Constraints &limits,
-  const QList<RDSchedGeneration::History> &recent,
+  const QList<RDSchedGeneration::History> &recent_titles,
+  const QList<RDSchedGeneration::History> &recent_artists,
   const QHash<QString,QStringList> &code_reasons)
 {
   QList<unsigned> waiting=generation->waiting(pool);
@@ -1083,28 +1084,26 @@ static QString RotationReport(
     QStringList reasons;
     const QString artist=limits.artists.value(number);
     const QString title=limits.titles.value(number);
-    bool check_artist=true;
-    bool check_title=true;
-    for(int i=0;i<recent.size();i++) {
-      const RDSchedGeneration::History &row=recent.at(i);
-      if(row.artist!=artist) {
-        continue;
-      }
-      if(check_title&&i<limits.title_sep&&row.title==title) {
+    for(int i=0;i<recent_titles.size()&&i<limits.title_sep;i++) {
+      const RDSchedGeneration::History &row=recent_titles.at(i);
+      if(row.artist==artist&&row.title==title) {
         reasons << QObject::tr("Title separation %1. Cart %2 at selection "
                    "#%3 has the same artist and title. Intervening "
                    "picks in this pool: %4. Still needed: %5.").
           arg(limits.title_sep).arg(generation->cartLabel(row.cart)).
           arg(row.stack_id).arg(i).arg(limits.title_sep-i);
-        check_title=false;
+        break;
       }
-      if(check_artist&&i<limits.artist_sep) {
+    }
+    for(int i=0;i<recent_artists.size()&&i<limits.artist_sep;i++) {
+      const RDSchedGeneration::History &row=recent_artists.at(i);
+      if(row.artist==artist) {
         reasons << QObject::tr("Artist separation %1. Cart %2 at selection "
                    "#%3 has the same artist. Intervening picks in this "
-                   "pool: %4. Still needed: %5.").
+                   "cart group: %4. Still needed: %5.").
           arg(limits.artist_sep).arg(generation->cartLabel(row.cart)).
           arg(row.stack_id).arg(i).arg(limits.artist_sep-i);
-        check_artist=false;
+        break;
       }
     }
     for(const QString &code : limits.codes.value(number)) {
@@ -1271,14 +1270,24 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
       limits.codes.insert(number,schedCL->getItemSchedCodes(i));
     }
 
-    // The same title by two artists can be two different songs.
-    const QList<RDSchedGeneration::History> recent=
-      generation->separationHistory(rotation_set,qMax(titlesep,artistsep));
+    // Song history follows the rotation pool. Artist history follows the
+    // whole cart group, including carts outside the event's code filters.
+    const QList<RDSchedGeneration::History> recent_titles=
+      generation->separationHistory(rotation_set,titlesep);
+    QSet<unsigned> group_members;
+    if(artistsep>0) {
+      group_members.reserve(carts.size());
+      for(const RDSchedGeneration::Cart &cart : carts) {
+        group_members.insert(cart.number);
+      }
+    }
+    const QList<RDSchedGeneration::History> recent_artists=
+      generation->separationHistory(group_members,artistsep);
     if(titlesep>0) {
       schedCL->save();
       QSet<QPair<QString,QString> > songs;
-      for(int i=0;i<recent.size()&&i<titlesep;i++) {
-        songs.insert(qMakePair(recent.at(i).artist,recent.at(i).title));
+      for(const RDSchedGeneration::History &row : recent_titles) {
+        songs.insert(qMakePair(row.artist,row.title));
       }
       schedCL->removeWithSongs(songs);
       if(schedCL->getNumberOfItems()==0) {
@@ -1294,14 +1303,15 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     if(artistsep>0) {
       schedCL->save();
       QStringList artists;
-      for(int i=0;i<recent.size()&&i<artistsep;i++) {
-        artists.push_back(recent.at(i).artist);
+      for(const RDSchedGeneration::History &row : recent_artists) {
+        artists.push_back(row.artist);
       }
       schedCL->removeWithArtists(artists);
       if(schedCL->getNumberOfItems()==0) {
         *report+=rda->timeString(state->start_time)+" "+event_name+" "+
           QObject::tr("Rule broken: Artist separation. Every remaining "
-                      "artist appears in the last %1 selections.").
+                      "artist appears in the last %1 cart group "
+                      "selections.").
           arg(artistsep)+"\n";
         limits.artist_sep=0;
         schedCL->restore();
@@ -1430,7 +1440,8 @@ bool RDEventLine::GenerateMusicSchedEvent(__RDEventLine_GeneratorState *state,
     if(rotation_reused) {
       *report+=rda->timeString(state->start_time)+" "+
         RotationReport(generation,pool_key,event_name,clockname,
-                       selected_cart,limits,recent,code_reasons);
+                       selected_cart,limits,recent_titles,recent_artists,
+                       code_reasons);
     }
     int schedpos=schedCL->itemIndex(selected_cart);
     QString sql=QString("insert into `LOG_LINES` set ")+
