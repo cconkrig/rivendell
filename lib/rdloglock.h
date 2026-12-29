@@ -37,6 +37,7 @@ class RDLogLock : public QObject
 	    QObject *parent=0);
   ~RDLogLock();
   bool isLocked() const;
+  QString guid() const;
   bool tryLock(QString *username,QString *stationname,QHostAddress *addr);
   void clearLock();
   static bool tryLock(QString *username,QString *stationname,QHostAddress *addr,

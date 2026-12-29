@@ -36,6 +36,7 @@ class __RDRenderLogLine : public RDLogLine
 {
  public:
   __RDRenderLogLine(RDLogLine *ll,unsigned chans);
+  ~__RDRenderLogLine();
   RDCart *cart() const;
   RDCut *cut() const;
   SNDFILE *handle() const;
@@ -56,7 +57,6 @@ class __RDRenderLogLine : public RDLogLine
   RDCart *ll_cart;
   RDCut *ll_cut;
   SNDFILE *ll_handle;
-  RDLogLine *ll_logline;
   unsigned ll_channels;
   double ll_ramp_level;
   double ll_ramp_rate;

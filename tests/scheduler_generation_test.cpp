@@ -800,6 +800,82 @@ static bool AirdateHistoryCase()
 }
 
 
+static bool GeneratedLogReplacement()
+{
+  const QDate date(2026,12,28);
+  const QString name="TSTPUBLISH";
+  QString report;
+  QString error;
+  if(!Exec("insert into `SERVICES` set `NAME`='TSTPUBLISH',"
+           "`DESCRIPTION_TEMPLATE`='Replacement',`CHAIN_LOG`='N'")||
+     !RDLog::create(name,name,date,"scheduler_generation_test",&error,
+                    rda->config())||
+     !Exec("insert into `CLOCKS` set `NAME`='TSTPUBLISH',"
+           "`SHORT_NAME`='TPB'")||
+     !Exec("insert into `SERVICE_CLOCKS` "
+           "(`SERVICE_NAME`,`HOUR`,`CLOCK_NAME`) values "
+           "('TSTPUBLISH',0,'TSTPUBLISH'),('TSTPUBLISH',1,'TSTMISSING')")||
+     !Exec("insert into `CLOCK_LINES` set `CLOCK_NAME`='TSTPUBLISH',"
+           "`EVENT_NAME`='TSTPUBLISH',`START_TIME`=0,`LENGTH`=1000")||
+     !Exec("insert into `EVENTS` set `NAME`='TSTPUBLISH',"
+           "`IMPORT_SOURCE`=0")||
+     !Exec("insert into `EVENT_LINES` set `EVENT_NAME`='TSTPUBLISH',"
+           "`TYPE`=0,`COUNT`=0,`EVENT_TYPE`=1,`CART_NUMBER`=0,"
+           "`TRANS_TYPE`=0,`MARKER_COMMENT`='Replacement marker'")||
+     !Exec("insert into `CART` set `NUMBER`=902190,`TYPE`=1,"
+           "`GROUP_NAME`='TSTGROUP',`OWNER`='TSTPUBLISH'")) {
+    return false;
+  }
+  RDLog saved(name);
+  saved.setDescription("Original");
+  const unsigned original=InsertLogLine(name,0);
+  RDSvc service(name,rda->station(),rda->config());
+  auto generate=[&]() {
+    report.clear();
+    error.clear();
+    return service.generateLog(date,name,"TSTNEXT",&report,rda->user(),
+                               &error);
+  };
+  auto original_intact=[&]() {
+    QSqlQuery owner("select `OWNER` from `CART` where `NUMBER`=902190");
+    return original>0&&saved.logExists()&&saved.description()=="Original"&&
+      LogLineCount(name)==1&&RowExists("LOG_LINES",original)&&
+      owner.next()&&owner.value(0).toString()==name;
+  };
+  if(!Expect(!generate()&&error.contains("TSTMISSING")&&original_intact(),
+             "failed clock leaves the original log and owned cart intact")||
+     !Exec("delete from `SERVICE_CLOCKS` where `SERVICE_NAME`='TSTPUBLISH'"
+           " and `HOUR`=1")||
+     !Exec("create trigger `test_publish_failure` before update on "
+           "`LOG_LINES` for each row begin "
+           "if NEW.LOG_NAME='TSTPUBLISH' and OLD.LOG_NAME like 'RDGEN-%' "
+           "then signal sqlstate '45000' set message_text="
+           "'fixture publish failed'; end if; end")) {
+    return false;
+  }
+  const bool failed=!generate();
+  if(!Exec("drop trigger `test_publish_failure`")||
+     !Expect(failed&&error.contains("fixture publish failed")&&
+             original_intact(),"failed publication restores original log")||
+     !Exec("delete from `CART` where `NUMBER`=902190")) {
+    return false;
+  }
+  if(!generate()) {
+    fprintf(stderr,"Unable to publish fixture log: %s\n",
+            error.toUtf8().constData());
+    return false;
+  }
+  QSqlQuery remnants("select count(*) from `LOGS` where "
+                     "`NAME` like 'RDGEN-%' or `NAME` like 'RDBAK-%'");
+  return Expect(saved.logExists()&&saved.description()=="Replacement"&&
+                saved.nextId()==1&&LogLineCount(name)==1&&
+                !RowExists("LOG_LINES",original),
+                "successful replacement publishes the completed draft")&&
+    Expect(remnants.next()&&remnants.value(0).toInt()==0,
+           "temporary log headers are cleaned up");
+}
+
+
 int main(int argc,char *argv[])
 {
   QCoreApplication app(argc,argv);
@@ -882,7 +958,7 @@ int main(int argc,char *argv[])
       return 1;
     }
   }
-  if(!AirdateHistoryCase()) return 1;
+  if(!AirdateHistoryCase()||!GeneratedLogReplacement()) return 1;
   for(int scenario=0;scenario<5;scenario++) {
     if(!VoiceTrackRuleCase(scenario)) return 1;
   }

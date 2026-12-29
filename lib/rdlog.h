@@ -81,6 +81,9 @@ class RDLog
    static bool create(const QString &name,const QString &svc_name,
 		      const QDate &air_date,const QString &user_name,
 		      QString *err_msg,RDConfig *config);
+   static bool create(const QString &name,const QString &svc_name,
+                      const QDate &air_date,const QString &user_name,
+                      QString *err_msg,RDConfig *config,bool visible);
    static bool exists(const QString &name);
    static bool remove(const QString &name,RDStation *station,RDUser *user,
 		      RDConfig *config);

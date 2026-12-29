@@ -25289,3 +25289,13 @@
 2026-12-29
 	* Updated Automatic Segue Fade live on the host whose RDAdmin settings
 	  were saved, without reloading its log players.
+	* Rechecked each playout engine's Automatic Segue Fade every 10 seconds
+	  so it can recover a missed settings notification. Keep the cached
+	  value on a failed read and let any fade already underway finish.
+	* Released the configuration object allocated by each RDAdmin RDAirPlay
+	  settings dialog, fixing a leak inherited from the original import.
+	* Released renderer audio handles, buffers and per-line objects on
+	  success and failure. Mix every stereo frame and report short writes.
+	* Generated replacement logs privately before publishing them. Leave
+	  existing logs and voice tracks available if generation fails, and
+	  notify clients after a replacement has been saved.

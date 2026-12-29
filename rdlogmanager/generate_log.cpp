@@ -271,7 +271,8 @@ void GenerateLog::createData()
   QString logname=RDDateDecode(svc->nameTemplate(),gen_date_edit->date(),
 			       rda->station(),rda->config(),svc->name());
   RDLog *log=new RDLog(logname);
-  if(log->exists()) {
+  const bool replacing=log->exists();
+  if(replacing) {
     if(QMessageBox::question(this,"RDLogManager - "+tr("Log Exists"),
 			     tr("The log for")+" "+
 			     rda->shortDateString(gen_date_edit->date())+" "+
@@ -307,7 +308,6 @@ void GenerateLog::createData()
     delete log;
     return;
   }
-  SendNotification(RDNotification::DeleteAction,log->name());
 
   //
   // Scheduler
@@ -330,7 +330,8 @@ void GenerateLog::createData()
   }
   log->updateTracks();
   gen_progress_dialog->setValue(gen_progress_dialog->maximum());
-  SendNotification(RDNotification::AddAction,log->name());
+  SendNotification(replacing ? RDNotification::ModifyAction :
+                   RDNotification::AddAction,log->name());
   delete log;
   delete svc;
 

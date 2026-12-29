@@ -129,7 +129,8 @@ class ExportFixture(http.server.BaseHTTPRequestHandler):
             audio.setsampwidth(2)
             audio.setframerate(rate)
             sample = 3277 if cart == 12346 else 6554
-            audio.writeframes(struct.pack('<h', sample) * (((end-start)*rate//1000)*channels))
+            assert channels == 2
+            audio.writeframes(struct.pack('<hh', sample, -sample) * ((end-start)*rate//1000))
         content = data.getvalue()
         self.send_response(200)
         self.send_header('Content-Type', 'audio/wav')
@@ -151,11 +152,15 @@ assert requests == [(12346, 0, 2000), (12347, 0, 3000)], requests
 with wave.open(str(work / 'rendered.wav'), 'rb') as audio:
     rate = audio.getframerate()
     assert audio.getnframes() == rate * 4500 // 1000
-    samples = struct.unpack('<' + 'h' * audio.getnframes(), audio.readframes(audio.getnframes()))
-    assert abs(samples[rate] - 3277) < 4
-    assert samples[rate * 1500 // 1000] > 9000  # The next song starts at the exported cue.
-    assert abs(samples[rate * 3] - 6554) < 4
-print('Rendered PCM verified: 4.5 seconds, segue at 1.5 seconds matches companion text', flush=True)
+    assert audio.getnchannels() == 2
+    samples = struct.unpack('<' + 'h' * (2 * audio.getnframes()),
+                            audio.readframes(audio.getnframes()))
+    for channel, sign in ((0, 1), (1, -1)):
+        frames = samples[channel::2]
+        assert all(abs(sign * sample - 3277) < 4 for sample in frames[rate:rate+32])
+        assert sign * frames[rate * 1500 // 1000] > 9000
+        assert all(abs(sign * sample - 6554) < 4 for sample in frames[rate*3:rate*3+32])
+print('Stereo PCM verified: 4.5 seconds with both channels intact and segue at 1.5 seconds', flush=True)
 subprocess.run([str(build / 'tests/timed_pad_screens'), str(screens)], env=env, check=True)
 print(f'Native screens saved in {screens}', flush=True)
 sql(f'drop database `{database}`')

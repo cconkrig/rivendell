@@ -21,6 +21,7 @@
 #include <QApplication>
 #include <QMessageBox>
 #include <QSqlError>
+#include <QUuid>
 #include <memory>
 
 #include "rdapplication.h"
@@ -939,18 +940,95 @@ bool RDSvc::PriorSchedulerLogs(const QDate &date,const QString &logname,
 }
 
 
-bool RDSvc::generateLog(const QDate &date,const QString &logname,
+bool RDSvc::PublishGeneratedLog(const QString &draft,const QString &logname,
+                                const QString &backup,RDLogLock *log_lock,
+                                QString *err_msg) const
+{
+  const QString old_name=RDEscapeString(logname);
+  const QString new_name=RDEscapeString(draft);
+  const QString saved_name=RDEscapeString(backup);
+  auto apply=[](const QString &sql,QString *error) {
+    return RDSchedGeneration::applyNoReconnect(sql,error);
+  };
+  if(!apply("lock tables `LOGS` write,`LOG_LINES` write",err_msg)) {
+    return false;
+  }
+
+  RDSqlQuery old(QString("select `TYPE`,`LOG_EXISTS`,`LOCK_GUID`,"
+                         "`LOCK_USER_NAME`,`LOCK_STATION_NAME`,"
+                         "`LOCK_IPV4_ADDRESS` from `LOGS` where `NAME`='%1'").
+                 arg(old_name),false);
+  const bool found=old.first();
+  if(!old.isActive()||found!=(log_lock!=NULL)||
+     (found&&(old.value(0).toInt()!=0||
+              old.value(2).toString()!=log_lock->guid()))) {
+    *err_msg=tr("The saved log or its lock changed during generation.");
+    apply("unlock tables",NULL);
+    return false;
+  }
+
+  auto move_lines=[](const QString &from,const QString &to) {
+    return QString("update `LOG_LINES` set `LOG_NAME`='%1' "
+                   "where `LOG_NAME`='%2'").arg(to,from);
+  };
+  QString old_visible="NULL";
+  if(found&&!old.value(1).isNull()) {
+    old_visible=old.value(1).toString()=="N" ? "'N'" : "'Y'";
+  }
+  QString lock_fields;
+  if(found) {
+    lock_fields=QString(",`LOCK_GUID`='%1',`LOCK_USER_NAME`='%2',"
+                        "`LOCK_STATION_NAME`='%3',`LOCK_IPV4_ADDRESS`='%4',"
+                        "`LOCK_DATETIME`=now()").
+      arg(RDEscapeString(old.value(2).toString()),
+          RDEscapeString(old.value(3).toString()),
+          RDEscapeString(old.value(4).toString()),
+          RDEscapeString(old.value(5).toString()));
+  }
+
+  // MyISAM cannot roll back. Hold both tables while swapping names and
+  // retain the old rows until the completed draft has been published.
+  const bool saved_lines=apply(move_lines(old_name,saved_name),err_msg);
+  const bool moved_lines=saved_lines&&
+    apply(move_lines(new_name,old_name),err_msg);
+  const bool saved_header=moved_lines&&(!found||
+    apply(QString("update `LOGS` set `NAME`='%1',`LOG_EXISTS`='N' "
+                  "where `NAME`='%2'").arg(saved_name,old_name),err_msg));
+  const bool published=saved_header&&
+    apply(QString("update `LOGS` set `NAME`='%1',`LOG_EXISTS`='Y' "
+                  "%2 where `NAME`='%3'").
+          arg(old_name,lock_fields,new_name),err_msg);
+  if(!published) {
+    // Attempt the reverse even after a failed MyISAM statement, which may
+    // have moved some rows. Never delete the backup on an uncertain swap.
+    const bool restored_header=!found||!moved_lines||
+      apply(QString("update `LOGS` set `NAME`='%1',`LOG_EXISTS`=%2 "
+                    "where `NAME`='%3'").
+            arg(old_name,old_visible,saved_name),NULL);
+    const bool restored_draft=!saved_lines||
+      apply(move_lines(old_name,new_name),NULL);
+    const bool restored_lines=restored_draft&&
+      apply(move_lines(saved_name,old_name),NULL);
+    if(!restored_header||!restored_lines) {
+      *err_msg+=tr("\nLog recovery was incomplete. Check backup %1.").
+        arg(backup);
+    }
+  }
+  apply("unlock tables",NULL);
+  return published;
+}
+
+
+bool RDSvc::generateLog(const QDate &date,const QString &published_name,
 			const QString &nextname,QString *report,RDUser *user,
 			QString *err_msg,RDSchedulerServiceLock *scheduler_lock)
 {
   QString sql;
   RDSqlQuery *q;
   RDClock clock(svc_station);
-  RDLog *log=NULL;
-  RDLogLock *log_lock=NULL;
   int count=0;
 
-  if((!date.isValid()||logname.isEmpty())) {
+  if((!date.isValid()||published_name.isEmpty())) {
     return false;
   }
   std::unique_ptr<RDSchedulerServiceLock> owned_scheduler_lock;
@@ -966,12 +1044,23 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
     return false;
   }
 
+  const QString id=QUuid::createUuid().toString(QUuid::WithoutBraces);
+  const QString logname="RDGEN-"+id;
+  const QString backup="RDBAK-"+id;
+  std::unique_ptr<RDLogLock> log_lock;
+  if(RDLog::exists(published_name)) {
+    log_lock.reset(new RDLogLock(published_name,user,svc_station,this));
+    if(!TryLock(log_lock.get(),err_msg)) {
+      return false;
+    }
+  }
+
   // Validate readable/writable rotation state before replacing an existing log.
   const bool bypass=bypassMode();
   std::unique_ptr<RDSchedGeneration> generation;
   if(!bypass) {
     QMap<QDate,QString> prior_logs;
-    if(!PriorSchedulerLogs(date,logname,&prior_logs,err_msg)) {
+    if(!PriorSchedulerLogs(date,published_name,&prior_logs,err_msg)) {
       return false;
     }
     generation.reset(new RDSchedGeneration(svc_name,scheduler_lock));
@@ -987,48 +1076,25 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
   //
   // Generate Log Structure
   //
-  if(RDLog::exists(logname)) {
-    log_lock=new RDLogLock(logname,user,svc_station,this);
-    if(!TryLock(log_lock,err_msg)) {
-      delete log_lock;
-      return false;
-    }
-    if(!scheduler_lock->isStillHeld(err_msg)) {
-      delete log_lock;
-      return false;
-    }
-    if(!RDLog::remove(logname,svc_station,user,svc_config)) {
-      *err_msg=tr("Unable to remove the existing log's voice tracks.");
-      delete log_lock;
-      return false;
-    }
-    delete log_lock;
-  }
-  else {
-    RDLog previous_log(logname);
-    if(previous_log.removeTracks(svc_station,user,svc_config)<0) {
-      *err_msg=tr("Unable to remove the existing log's voice tracks.");
-      return false;
-    }
-  }
   if(!scheduler_lock->isStillHeld(err_msg)) {
     return false;
   }
-  if(!RDLog::create(logname,svc_name,date,"RDLogManager",err_msg,svc_config)) {
+  if(!RDLog::create(logname,svc_name,date,"RDLogManager",err_msg,svc_config,
+                    false)) {
     return false;
   }
-  log_lock=new RDLogLock(logname,user,svc_station,this);
-  if(!TryLock(log_lock,err_msg)) {
-    delete log_lock;
-    return false;
-  }
-  log=new RDLog(logname);
-  log->setDescription(RDDateDecode(descriptionTemplate(),date,svc_station,
-				   svc_config,svc_name));
-  log->setIncludeImportMarkers(RDLog::SourceMusic,
-			       includeImportMarkers(RDSvc::Music));
-  log->setIncludeImportMarkers(RDLog::SourceTraffic,
-			       includeImportMarkers(RDSvc::Traffic));
+  bool published=false;
+  auto discard=[&](RDLog *draft) {
+    delete draft;
+    if(!published&&scheduler_lock->isStillHeld(NULL)) {
+      RDSchedGeneration::applyNoReconnect(
+        QString("delete from `LOG_LINES` where `LOG_NAME`='%1'").arg(logname));
+      RDSchedGeneration::applyNoReconnect(
+        QString("delete from `LOGS` where `NAME`='%1'").arg(logname));
+    }
+  };
+  std::unique_ptr<RDLog,decltype(discard)> log(new RDLog(logname),discard);
+  err_msg->clear();
   emit generationProgress(1);
   qApp->processEvents();
 
@@ -1053,7 +1119,9 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
       "`LINK_START_SLOP`=0,"+
       "`LINK_END_SLOP`=0,"+
       "`EVENT_LENGTH`=86400000";
-    RDSqlQuery::apply(sql);
+    if(!RDSchedGeneration::applyNoReconnect(sql,err_msg)) {
+      return false;
+    }
     count++;
   }
   else {
@@ -1062,8 +1130,6 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
     //
     for(int i=0;i<24;i++) {
       if(!scheduler_lock->isStillHeld(err_msg)) {
-        delete log;
-        delete log_lock;
         return false;
       }
       sql=QString("select `CLOCK_NAME` from `SERVICE_CLOCKS` where ")+
@@ -1073,8 +1139,6 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
       if(!q->isActive()) {
         *err_msg=tr("Unable to read service clocks.");
         delete q;
-        delete log;
-        delete log_lock;
         return false;
       }
       if(q->first()) {
@@ -1083,18 +1147,17 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
 	  if(!clock.load()) {
 	    *err_msg=tr("Unable to load service clock: ")+clock.clockName();
 	    delete q;
-	    delete log;
-	    delete log_lock;
 	    return false;
 	  }
 	  if(!clock.generateLog(i,logname,svc_name,report,
                                 generation.get(),date)) {
 	    if(err_msg->isEmpty()) {
-	      *err_msg=tr("Scheduler generation failed; see the generation report for details.");
+	      *err_msg=report->trimmed().section('\n',-1);
+	      if(err_msg->isEmpty()) {
+	        *err_msg=tr("Unable to generate clock: %1.").arg(clock.clockName());
+	      }
 	    }
 	    delete q;
-	    delete log;
-	    delete log_lock;
 	    return false;
 	  }
 	  clock.clear();
@@ -1111,7 +1174,12 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
     sql=QString("select `COUNT` from `LOG_LINES` where ")+
       "`LOG_NAME`='"+RDEscapeString(logname)+"' "+
       "order by `COUNT` desc";
-    q=new RDSqlQuery(sql);
+    q=new RDSqlQuery(sql,false);
+    if(!q->isActive()) {
+      *err_msg=tr("Unable to read the generated log length.");
+      delete q;
+      return false;
+    }
     if(q->first()) {
       count=q->value(0).toInt()+1;
     }
@@ -1134,24 +1202,61 @@ bool RDSvc::generateLog(const QDate &date,const QString &logname,
       QString::asprintf("`TRANS_TYPE`=%d,",RDLogLine::Segue)+
       QString::asprintf("`TIME_TYPE`=%d,",RDLogLine::Relative)+
       "`LABEL`='"+RDEscapeString(nextname)+"'";
-    RDSqlQuery::apply(sql);
+    if(!RDSchedGeneration::applyNoReconnect(sql,err_msg)) {
+      return false;
+    }
     count ++;
   }
 
-  log->updateLinkQuantity(RDLog::SourceMusic);
-  log->setLinkState(RDLog::SourceMusic,false);
-  log->updateLinkQuantity(RDLog::SourceTraffic);
-  log->setLinkState(RDLog::SourceTraffic,false);
-  log->setNextId(count);
-  log->setAutoRefresh(autoRefresh());
-  const bool finished=bypass||generation->finishAirdate(err_msg);
-  if(finished&&!bypass) {
+  const auto links=[&](RDLogLine::Type type) {
+    return QString("(select count(*) from `LOG_LINES` "
+                   "where `LOG_NAME`='%1' and `TYPE`=%2)").
+      arg(logname).arg(type);
+  };
+  const QString description=RDDateDecode(descriptionTemplate(),date,
+                                         svc_station,svc_config,svc_name);
+  sql=QString("update `LOGS` set `DESCRIPTION`='%1',"
+              "`INCLUDE_MUS_IMPORT_MARKERS`='%2',"
+              "`INCLUDE_TFC_IMPORT_MARKERS`='%3',`AUTO_REFRESH`='%4',"
+              "`MUSIC_LINKS`=%5,`TRAFFIC_LINKS`=%6,"
+              "`MUSIC_LINKED`='N',`TRAFFIC_LINKED`='N',`NEXT_ID`=%7 "
+              "where `NAME`='%8'").
+    arg(RDEscapeString(description),
+        RDYesNo(includeImportMarkers(RDSvc::Music)),
+        RDYesNo(includeImportMarkers(RDSvc::Traffic)),RDYesNo(autoRefresh()),
+        links(RDLogLine::MusicLink),links(RDLogLine::TrafficLink)).
+    arg(count).arg(logname);
+  if(!RDSchedGeneration::applyNoReconnect(sql,err_msg)) {
+    return false;
+  }
+  if(!bypass&&!generation->finishAirdate(published_name,err_msg)) {
+    return false;
+  }
+  if(!scheduler_lock->isStillHeld(err_msg)||
+     !PublishGeneratedLog(logname,published_name,backup,log_lock.get(),
+                          err_msg)) {
+    return false;
+  }
+  published=true;
+  if(!bypass) {
     *report+=generation->reportTotals();
   }
-  delete log;
-  delete log_lock;
 
-  return finished;
+  // Never delete recorded tracks until the replacement is on disk.
+  RDLog previous_log(published_name);
+  if(log_lock&&previous_log.removeTracks(svc_station,user,svc_config)<0) {
+    *report+=tr("The new log was saved. Some old voice tracks could not be "
+                "removed. Check backup %1.\n").arg(backup);
+  }
+  else if(!RDSchedGeneration::applyNoReconnect(
+            QString("delete from `LOG_LINES` where `LOG_NAME`='%1'").
+            arg(backup))||
+          !RDSchedGeneration::applyNoReconnect(
+            QString("delete from `LOGS` where `NAME`='%1'").arg(backup))) {
+    *report+=tr("The new log was saved. Unable to clean up backup %1.\n").
+      arg(backup);
+  }
+  return true;
 }
 
 

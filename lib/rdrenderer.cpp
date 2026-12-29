@@ -20,6 +20,8 @@
 
 #include <errno.h>
 #include <math.h>
+#include <memory>
+#include <vector>
 #include <QFileInfo>
 #include <QSaveFile>
 
@@ -44,6 +46,14 @@ __RDRenderLogLine::__RDRenderLogLine(RDLogLine *ll,unsigned chans)
   ll_channels=chans;
   ll_ramp_level=0.0;
   ll_ramp_rate=0.0;
+}
+
+
+__RDRenderLogLine::~__RDRenderLogLine()
+{
+  close();
+  delete ll_cut;
+  delete ll_cart;
 }
 
 
@@ -91,9 +101,12 @@ void __RDRenderLogLine::setRampRate(double lvl)
 
 void __RDRenderLogLine::setRamp(RDLogLine::TransType next_trans,int segue_gain)
 {
-  if((next_trans==RDLogLine::Segue)&&(segueStartPoint()>=0)) {
-    ll_ramp_rate=((double)segue_gain)/
-      ((double)FramesFromMsec(segueEndPoint()-segueStartPoint()));
+  if((next_trans==RDLogLine::Segue)&&(segueStartPoint()>=0)&&
+     (segueEndPoint()>segueStartPoint())) {
+    const uint64_t frames=FramesFromMsec(segueEndPoint()-segueStartPoint());
+    if(frames>0) {
+      ll_ramp_rate=double(segue_gain)/double(frames);
+    }
   }
 }
 
@@ -117,8 +130,8 @@ bool __RDRenderLogLine::open(const QTime &time)
 	if(GetCutFile(cutname,ll_cut->startPoint(),ll_cut->endPoint(),
 		      &filename)) {
 	  ll_handle=sf_open(filename.toUtf8(),SFM_READ,&sf_info);
+	  DeleteCutFile(filename);
 	  if(ll_handle!=NULL) {
- 	    DeleteCutFile(filename);
 	    return true;
 	  }
 	}
@@ -131,8 +144,10 @@ bool __RDRenderLogLine::open(const QTime &time)
 
 void __RDRenderLogLine::close()
 {
-  sf_close(ll_handle);
-  ll_handle=NULL;
+  if(ll_handle!=NULL) {
+    sf_close(ll_handle);
+    ll_handle=NULL;
+  }
 }
 
 
@@ -187,7 +202,11 @@ bool __RDRenderLogLine::GetCutFile(const QString &cutname,int start_pt,
   
   strncpy(tempdir,(RDTempDirectory::basePath()+"/rdrenderXXXXXX").toUtf8(),
 	  PATH_MAX-1);
-  *dest_filename=QString(mkdtemp(tempdir))+"/"+cutname+".wav";
+  tempdir[PATH_MAX-1]='\0';
+  if(mkdtemp(tempdir)==NULL) {
+    return false;
+  }
+  *dest_filename=QString(tempdir)+"/"+cutname+".wav";
   RDAudioExport *conv=new RDAudioExport();
   conv->setDestinationFile(*dest_filename);
   conv->setCartNumber(RDCut::cartNumber(cutname));
@@ -214,6 +233,9 @@ bool __RDRenderLogLine::GetCutFile(const QString &cutname,int start_pt,
   }
 
   delete conv;
+  if(!ret) {
+    DeleteCutFile(*dest_filename);
+  }
   return ret;
 }
 
@@ -464,7 +486,6 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
 			QString *err_msg,int first_line,int last_line,
 			const QTime &first_time,const QTime &last_time)
 {
-  float *pcm=NULL;
   QString temp_output_filename;
   QTime current_time;
 
@@ -485,7 +506,6 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
   // Open Output File
   //
   SF_INFO sf_info;
-  SNDFILE *sf_out;
 
   memset(&sf_info,0,sizeof(sf_info));
   sf_info.samplerate=rda->system()->sampleRate();
@@ -496,20 +516,22 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
   else {
     sf_info.format=SF_FORMAT_WAV|SF_FORMAT_PCM_24;
   }
-  sf_out=sf_open(outfile.toUtf8(),SFM_WRITE,&sf_info);
+  std::unique_ptr<SNDFILE,decltype(&sf_close)> sf_out(
+    sf_open(outfile.toUtf8(),SFM_WRITE,&sf_info),sf_close);
   if(sf_out==NULL) {
     fprintf(stderr,"rdrender: unable to open output file [%s]\n",
-	    sf_strerror(sf_out));
-    *err_msg=tr("Unable to open output audio file: ")+QString::fromUtf8(sf_strerror(sf_out));
+	    sf_strerror(NULL));
+    *err_msg=tr("Unable to open output audio file: ")+
+      QString::fromUtf8(sf_strerror(NULL));
     return false;
   }
 
   //
   // Initialize the log
   //
-  std::vector<__RDRenderLogLine *> lls;
+  std::vector<std::unique_ptr<__RDRenderLogLine> > lls;
   for(int i=0;i<model->lineCount();i++) {
-    lls.push_back(new __RDRenderLogLine(model->logLine(i),s->channels()));
+    lls.emplace_back(new __RDRenderLogLine(model->logLine(i),s->channels()));
     if(ignore_stops&&(lls.back()->transType()==RDLogLine::Stop)) {
       lls.back()->setTransType(RDLogLine::Play);
     }
@@ -538,7 +560,8 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
   if(!err_msg->isEmpty()) {
     return false;
   }
-  lls.push_back(new __RDRenderLogLine(new RDLogLine(),s->channels()));
+  RDLogLine end;
+  lls.emplace_back(new __RDRenderLogLine(&end,s->channels()));
   lls.back()->setTransType(RDLogLine::Play);
   if((!first_time.isNull())&&(first_line==-1)) {
     first_line=model->lineCount();
@@ -552,7 +575,6 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
       emit lineStarted(model->lineCount()+render_total_passes-1,
 		       model->lineCount()+render_total_passes-1);
       *err_msg+="Render aborted.\n";
-      sf_close(sf_out);
       return false;
     }
     emit lineStarted(i,model->lineCount()+render_total_passes-1);
@@ -596,20 +618,22 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
 	  }
 	}
         if(render_timed_pad_enabled) {
-          CollectTimedPad(lls.at(i),int(output_frames*1000/sf_info.samplerate),
+          CollectTimedPad(lls.at(i).get(),
+                          int(output_frames*1000/sf_info.samplerate),
                           int(frames*1000/sf_info.samplerate));
         }
-	pcm=new float[frames*s->channels()];
-	memset(pcm,0,frames*s->channels()*sizeof(float));
+	std::vector<float> pcm(frames*s->channels(),0.0f);
 
 	for(unsigned j=0;j<i;j++) {
-	  Sum(pcm,lls.at(j),frames,s->channels());
+	  Sum(pcm.data(),lls.at(j).get(),frames,s->channels());
 	}
-	Sum(pcm,lls.at(i),frames,s->channels());
-	sf_writef_float(sf_out,pcm,frames);
+	Sum(pcm.data(),lls.at(i).get(),frames,s->channels());
+	if(frames>0&&sf_writef_float(sf_out.get(),pcm.data(),frames)!=frames) {
+	  *err_msg=tr("Unable to write output audio file: ")+
+	    QString::fromUtf8(sf_strerror(sf_out.get()));
+	  return false;
+	}
         output_frames+=frames;
-	delete pcm;
-	pcm=NULL;
 	if(lls.at(i)->source()!=RDLogLine::Tracker) { // Don't fade voicetracks
 	  lls.at(i)->setRamp(lls.at(i+1)->transType(),lls.at(i)->segueGain());
 	}
@@ -635,7 +659,10 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
       }
     }
   }
-  sf_close(sf_out);
+  if(sf_close(sf_out.release())!=0) {
+    *err_msg=tr("Unable to close output audio file.");
+    return false;
+  }
 
   return true;
 }
@@ -644,12 +671,10 @@ bool RDRenderer::Render(const QString &outfile,RDLogModel *model,RDSettings *s,
 void RDRenderer::Sum(float *pcm_out,__RDRenderLogLine *ll,sf_count_t frames,
 		     unsigned chans)
 {
-  if(ll->handle()!=NULL) {
-    float *pcm=new float[frames*chans];
-
-    memset(pcm,0,frames*chans);
-    sf_count_t n=sf_readf_float(ll->handle(),pcm,frames);
-    for(sf_count_t i=0;i<n;i+=chans) {
+  if(ll->handle()!=NULL&&frames>0) {
+    std::vector<float> pcm(frames*chans);
+    sf_count_t n=sf_readf_float(ll->handle(),pcm.data(),frames);
+    for(sf_count_t i=0;i<n;i++) {
       double ratio=exp10(((double)i*ll->rampRate()+ll->rampLevel())/2000.0);
       for(sf_count_t j=0;j<chans;j++) {
 	pcm_out[i*chans+j]+=ratio*pcm[i*chans+j];
@@ -659,7 +684,6 @@ void RDRenderer::Sum(float *pcm_out,__RDRenderLogLine *ll,sf_count_t frames,
     if(n<frames) {
       ll->close();
     }
-    delete pcm;
   }
 }
 

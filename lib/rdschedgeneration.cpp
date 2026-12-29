@@ -247,7 +247,8 @@ bool RDSchedGeneration::useAirdate(const QDate &date,const QString &logname,
 }
 
 
-bool RDSchedGeneration::finishAirdate(QString *err_msg)
+bool RDSchedGeneration::finishAirdate(const QString &published_log,
+                                     QString *err_msg)
 {
   if(!canWrite(err_msg)) {
     return false;
@@ -269,7 +270,7 @@ bool RDSchedGeneration::finishAirdate(QString *err_msg)
     return false;
   }
   if(q.first()) {
-    completed_log=dated_log;
+    completed_log=published_log;
     completed_line=q.value(0).toUInt();
   }
   return checkpoint(err_msg);

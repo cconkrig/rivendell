@@ -770,7 +770,27 @@ bool RDLogPlayLoadGateTest::CheckFades(RDLogPlay *play,int fd) const
   }
   play->remove(first,2,false);
   play->load();
-  return true;
+  QTimer *refresh=NULL;
+  for(QTimer *timer : play->findChildren<QTimer *>(
+        QString(),Qt::FindDirectChildrenOnly)) {
+    if(timer->interval()==10000) {
+      refresh=timer;
+      break;
+    }
+  }
+  if(!require(refresh!=NULL,"periodic fade refresh timer")||
+     !conf->setAutomaticSegueFade(600,&error)) {
+    return false;
+  }
+  refresh->start(5);
+  QEventLoop loop;
+  QTimer::singleShot(30,&loop,SLOT(quit()));
+  loop.exec();
+  refresh->start(10000);
+  return require(play->play_auto_segue_fade==600,
+                 "periodic refresh recovers a missed notification")&&
+    conf->setAutomaticSegueFade(1500,&error)&&
+    notify(station,RDNotification::ModifyAction);
 }
 
 

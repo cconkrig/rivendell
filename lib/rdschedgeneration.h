@@ -87,7 +87,7 @@ class RDSchedGeneration
   bool checkpoint(QString *err_msg);
   bool useAirdate(const QDate &date,const QString &logname,
                   const QMap<QDate,QString> &prior_logs,QString *err_msg);
-  bool finishAirdate(QString *err_msg);
+  bool finishAirdate(const QString &published_log,QString *err_msg);
   void ruleBroken();
   void rotationReused();
   void slotUnfilled();

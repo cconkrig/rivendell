@@ -85,7 +85,8 @@ void LogObject::userData()
     // Generate Log
     //
     if(log_generate_log) {
-      if(log_protect_existing&&log->exists()) {
+      const bool replacing=log->exists();
+      if(log_protect_existing&&replacing) {
 	fprintf(stderr,"log \"%s\" already exists\n",
 		log->name().toUtf8().constData());
 	exit(RDApplication::ExitOutputProtected);
@@ -97,7 +98,6 @@ void LogObject::userData()
 	printf("%s\n",err_msg.toUtf8().constData());
 	exit(RDApplication::ExitLogGenFailed);
       }
-      SendNotification(RDNotification::DeleteAction,log->name());
       if(!svc->generateLog(start_date,
 			   RDDateDecode(svc->nameTemplate(),start_date,
 				   rda->station(),rda->config(),svc->name()),
@@ -109,7 +109,8 @@ void LogObject::userData()
 	exit(RDApplication::ExitLogGenFailed);
       }
       log->updateTracks();
-      SendNotification(RDNotification::AddAction,log->name());
+      SendNotification(replacing ? RDNotification::ModifyAction :
+                       RDNotification::AddAction,log->name());
 
       //
       // Generate Exception Report

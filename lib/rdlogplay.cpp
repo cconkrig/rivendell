@@ -146,6 +146,10 @@ RDLogPlay::RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *paren
 	  this,SLOT(onairFlagChangedData(bool)));
   connect(rda->ripc(),SIGNAL(notificationReceived(RDNotification *)),
 	  this,SLOT(notificationReceivedData(RDNotification *)));
+  // Recover a saved value even if the settings notification was missed.
+  QTimer *fade_timer=new QTimer(this);
+  connect(fade_timer,SIGNAL(timeout()),this,SLOT(refreshAutomaticSegueFade()));
+  fade_timer->start(10000);
 
   //
   // Audition Player
@@ -1830,11 +1834,7 @@ void RDLogPlay::notificationReceivedData(RDNotification *notify)
   if(notify->type()==RDNotification::AirPlayConfType) {
     if((notify->action()==RDNotification::ModifyAction)&&
        (notify->id().toString()==rda->station()->name())) {
-      bool ok=false;
-      const int fade=rda->airplayConf()->automaticSegueFade(&ok);
-      if(ok) {
-        play_auto_segue_fade=fade;
-      }
+      refreshAutomaticSegueFade();
     }
     return;
   }
@@ -1894,6 +1894,16 @@ void RDLogPlay::notificationReceivedData(RDNotification *notify)
 	}
       }
     }
+  }
+}
+
+
+void RDLogPlay::refreshAutomaticSegueFade()
+{
+  bool ok=false;
+  const int fade=rda->airplayConf()->automaticSegueFade(&ok);
+  if(ok) {
+    play_auto_segue_fade=fade;
   }
 }
 

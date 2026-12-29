@@ -133,7 +133,7 @@ void Xport::ListLogs()
   // Generate Log List
   //
   sql="select `NAME` from `LOGS`";
-  sql+=" where";
+  sql+=" where (`LOG_EXISTS`='Y')&&";
   if(!log_name.isEmpty()) {
     sql+=" (`NAME`='"+RDEscapeString(log_name)+"')&&";
   }
@@ -171,9 +171,6 @@ void Xport::ListLogs()
     sql=sql.left(sql.length()-2);
   }
   sql=sql.trimmed();
-  if(sql.right(5)=="where") {
-    sql=sql.left(sql.length()-5);
-  }
   if(recent=="1") {
     sql+=QString::asprintf(" order by `LOGS`.`ORIGIN_DATETIME` desc limit %d",
 			   RD_LOGFILTER_LIMIT_QUAN);

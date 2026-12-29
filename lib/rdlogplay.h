@@ -144,6 +144,7 @@ class RDLogPlay : public RDLogModel
   void auditionStartedData();
   void auditionStoppedData();
   void notificationReceivedData(RDNotification *notify);
+  void refreshAutomaticSegueFade();
 
  signals:
   void renamed();

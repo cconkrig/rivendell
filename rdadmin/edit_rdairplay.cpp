@@ -1068,6 +1068,7 @@ EditRDAirPlay::EditRDAirPlay(RDStation *station,RDStation *cae_station,
 
 EditRDAirPlay::~EditRDAirPlay()
 {
+  delete air_conf;
   delete air_service_model;
 }
 

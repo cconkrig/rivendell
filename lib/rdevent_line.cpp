@@ -488,7 +488,13 @@ bool RDEventLine::generateLog(const QString &logname,const QString &svcname,
   sql=QString("select `COUNT` from `LOG_LINES` where ")+
     "`LOG_NAME`='"+RDEscapeString(logname)+"' "+
     "order by `COUNT` desc";
-  q=new RDSqlQuery(sql);
+  q=new RDSqlQuery(sql,false);
+  if(!q->isActive()) {
+    *report+=QObject::tr("Unable to read the draft log positions.")+"\n";
+    delete q;
+    delete state;
+    return false;
+  }
   if(q->first()) {
     state->count=q->value(0).toInt()+1;
   }
@@ -498,7 +504,13 @@ bool RDEventLine::generateLog(const QString &logname,const QString &svcname,
     "`LOG_NAME`='"+RDEscapeString(logname)+"' && "+
     "`LINK_ID`>=0 "+
     "order by `LINK_ID` desc";
-  q=new RDSqlQuery(sql);
+  q=new RDSqlQuery(sql,false);
+  if(!q->isActive()) {
+    *report+=QObject::tr("Unable to read the draft log links.")+"\n";
+    delete q;
+    delete state;
+    return false;
+  }
   if(q->first()) {
     state->link_id=q->value(0).toInt()+1;
   }
@@ -537,7 +549,12 @@ bool RDEventLine::generateLog(const QString &logname,const QString &svcname,
       QString::asprintf("`TRANS_TYPE`=%d,",i_item->transType())+
       "`COMMENT`='"+RDEscapeString(i_item->markerComment())+"',"+
       QString::asprintf("`EVENT_LENGTH`=%d",event_length);
-    RDSqlQuery::apply(sql);
+    if(!RDSchedGeneration::applyNoReconnect(sql)) {
+      *report+=QObject::tr("Unable to add a template event: %1.").
+        arg(event_name)+"\n";
+      delete state;
+      return false;
+    }
     state->count++;
     state->trans_type=event_default_transtype;
     state->time_type=RDLogLine::Relative;
@@ -583,8 +600,12 @@ bool RDEventLine::generateLog(const QString &logname,const QString &svcname,
       QString::asprintf("`LINK_START_SLOP`=%d,",event_start_slop)+
       QString::asprintf("`LINK_END_SLOP`=%d,",event_end_slop)+
       QString::asprintf("`EVENT_LENGTH`=%d",event_length);
-    q=new RDSqlQuery(sql);
-    delete q;
+    if(!RDSchedGeneration::applyNoReconnect(sql)) {
+      *report+=QObject::tr("Unable to add an import link: %1.").
+        arg(event_name)+"\n";
+      delete state;
+      return false;
+    }
     state->count++;
     state->start_time=state->start_time.addMSecs(event_length);
     state->trans_type=event_default_transtype;
@@ -620,7 +641,12 @@ bool RDEventLine::generateLog(const QString &logname,const QString &svcname,
       QString::asprintf("`TRANS_TYPE`=%d,",i_item->transType())+
       "`COMMENT`='"+RDEscapeString(i_item->markerComment())+"',"+
       QString::asprintf("`EVENT_LENGTH`=%d",event_length);
-    RDSqlQuery::apply(sql);
+    if(!RDSchedGeneration::applyNoReconnect(sql)) {
+      *report+=QObject::tr("Unable to add a template event: %1.").
+        arg(event_name)+"\n";
+      delete state;
+      return false;
+    }
     state->count++;
     state->start_time=state->start_time.addMSecs(GetLength(i_item->cartNumber()));
     state->time_type=RDLogLine::Relative;

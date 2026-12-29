@@ -153,8 +153,10 @@ its history has been deleted successfully.
 ## Failure handling
 
 Generation and maintenance use the existing per-service database advisory lock.
-Both command-line and graphical generation check readable/writable rotation
-state before removing an existing log or its voice tracks.
+Both command-line and graphical generation build a private draft while the
+saved log and its voice tracks remain available. The generator locks both log
+tables briefly to publish the finished draft under the saved name. It then
+removes the superseded voice tracks and notifies clients.
 The scheduler saves prepared bag membership before inserting log/history rows,
 then consumes the selected cart and saves a checkpoint after successful writes.
 Preparing a choice never consumes it. A failed preparation stops before log

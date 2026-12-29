@@ -452,6 +452,7 @@ int RDLog::removeTracks(RDStation *station,RDUser *user,RDConfig *config) const
     cart=new RDCart(q->value(0).toUInt());
     if(!cart->remove(station,user,config)) {
       delete cart;
+      delete q;
       return -1;
     }
     delete cart;
@@ -528,6 +529,14 @@ bool RDLog::create(const QString &name,const QString &svc_name,
 		   const QDate &air_date,const QString &user_name,
 		   QString *err_msg,RDConfig *config)
 {
+  return create(name,svc_name,air_date,user_name,err_msg,config,true);
+}
+
+
+bool RDLog::create(const QString &name,const QString &svc_name,
+                   const QDate &air_date,const QString &user_name,
+                   QString *err_msg,RDConfig *config,bool visible)
+{
   QString sql;
   RDSqlQuery *q;
   int shelflife=-1;
@@ -559,6 +568,7 @@ bool RDLog::create(const QString &name,const QString &svc_name,
   delete q;
   sql=QString("insert into `LOGS` set ")+
     "`NAME`=\""+RDEscapeString(name)+"\","+
+    "`LOG_EXISTS`='"+RDYesNo(visible)+"',"+
     "`TYPE`=0,"+
     "`DESCRIPTION`='"+RDEscapeString(name)+" log ',"+
     "`ORIGIN_USER`='"+RDEscapeString(user_name)+"',"+

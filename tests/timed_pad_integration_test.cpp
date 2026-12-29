@@ -209,7 +209,7 @@ void RDTimedPadIntegrationTest::run()
     }
     RDSettings settings;
     settings.setFormat(RDSettings::Pcm16);
-    settings.setChannels(1);
+    settings.setChannels(2);
     settings.setSampleRate(rda->system()->sampleRate());
     settings.setNormalizationLevel(0);
     RDRenderer audioRenderer;

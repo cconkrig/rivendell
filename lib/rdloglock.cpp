@@ -52,6 +52,12 @@ bool RDLogLock::isLocked() const
 }
 
 
+QString RDLogLock::guid() const
+{
+  return lock_guid;
+}
+
+
 bool RDLogLock::tryLock(QString *username,QString *stationname,
 			QHostAddress *addr)
 {

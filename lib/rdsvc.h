@@ -122,6 +122,9 @@ class RDSvc : public QObject
   bool TryLock(RDLogLock *lock,QString *err_msg);
   bool PriorSchedulerLogs(const QDate &date,const QString &logname,
                           QMap<QDate,QString> *logs,QString *err_msg) const;
+  bool PublishGeneratedLog(const QString &draft,const QString &logname,
+                           const QString &backup,RDLogLock *log_lock,
+                           QString *err_msg) const;
   QString SourceString(ImportSource src) const;
   QString FieldString(ImportField field) const;
   void SetRow(const QString &param,QString value) const;
