@@ -1,3 +1,22 @@
+rivendell (@VERSION@-11) unstable; urgency=medium
+
+  * Add a configurable scheduler rule for songs following voice tracks.
+  * Include the per-host Automatic Segue Fade setting.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
+rivendell (@VERSION@-10) unstable; urgency=medium
+
+  * Schedule in airdate order and count actual scheduler rule breaks.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
+rivendell (@VERSION@-9) unstable; urgency=medium
+
+  * Apply artist separation across code pools within each scheduler group.
+
+ -- CyberComp <packaging@cybercomp.invalid>  @DATESTAMP@
+
 rivendell (@VERSION@-8) unstable; urgency=medium
 
   * Match title separation by artist and title.
