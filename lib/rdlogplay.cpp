@@ -149,7 +149,7 @@ RDLogPlay::RDLogPlay(int id,RDEventPlayer *player,bool enable_cue,QObject *paren
   // Recover a saved value even if the settings notification was missed.
   QTimer *fade_timer=new QTimer(this);
   connect(fade_timer,SIGNAL(timeout()),this,SLOT(refreshAutomaticSegueFade()));
-  fade_timer->start(10000);
+  fade_timer->start(60*60*1000);
 
   //
   // Audition Player

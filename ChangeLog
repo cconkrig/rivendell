@@ -25289,7 +25289,7 @@
 2026-12-29
 	* Updated Automatic Segue Fade live on the host whose RDAdmin settings
 	  were saved, without reloading its log players.
-	* Rechecked each playout engine's Automatic Segue Fade every 10 seconds
+	* Rechecked each playout engine's Automatic Segue Fade once an hour
 	  so it can recover a missed settings notification. Keep the cached
 	  value on a failed read and let any fade already underway finish.
 	* Released the configuration object allocated by each RDAdmin RDAirPlay
