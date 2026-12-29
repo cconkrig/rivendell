@@ -72,6 +72,7 @@ class EditRDAirPlay : public RDDialog
   
  private:
   RDAirPlayConf *air_conf;
+  QString air_station_name;
   RDCardSelector *air_card_sel[RDAirPlayConf::LastChannel];
   QLabel *air_start_rml_label[RDAirPlayConf::LastChannel];
   QLineEdit *air_start_rml_edit[RDAirPlayConf::LastChannel];

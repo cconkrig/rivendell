@@ -1515,7 +1515,9 @@
 	  The segue start marker still determines when to start the next
 	  cart. Voice tracks, custom transitions, ducking and cuts or log
 	  entries marked <computeroutput>No Fade on Segue Out</computeroutput>
-	  keep their programmed overlaps. Restart RDAirPlay to load changes.
+	  keep their programmed overlaps. Saving this setting applies it to the
+	  host's next automatic segue. A fade already in progress completes with
+	  its original duration.
 	</para>
 	<para>
 	  The <computeroutput>Pie Counts Last:</computeroutput> field specifies

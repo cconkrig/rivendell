@@ -47,7 +47,8 @@ EditRDAirPlay::EditRDAirPlay(RDStation *station,RDStation *cae_station,
   setMinimumSize(sizeHint());
   setMaximumSize(sizeHint());
 
-  air_conf=new RDAirPlayConf(station->name(),"RDAIRPLAY");
+  air_station_name=station->name();
+  air_conf=new RDAirPlayConf(air_station_name,"RDAIRPLAY");
   air_listlogs_dialog=new RDListLogs(RDLogFilter::NoFilter,"RDAdmin",this);
   
   //
@@ -1275,6 +1276,9 @@ void EditRDAirPlay::okData()
                          tr("Cannot save automatic segue fade.")+"\n"+error);
     return;
   }
+  rda->ripc()->sendNotification(RDNotification::AirPlayConfType,
+                                RDNotification::ModifyAction,
+                                air_station_name);
   for(int i=0;i<RDAirPlayConf::LastChannel;i++) {
     RDAirPlayConf::Channel chan=(RDAirPlayConf::Channel)i;
     air_conf->setStartRml(chan,air_start_rml_edit[i]->text());

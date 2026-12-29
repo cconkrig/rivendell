@@ -86,6 +86,7 @@ class RDAirPlayConf
   int segueLength() const;
   void setSegueLength(int len) const;
   int automaticSegueFade() const;
+  int automaticSegueFade(bool *ok) const;
   bool setAutomaticSegueFade(int msecs,QString *err_msg) const;
   int transLength() const;
   void setTransLength(int len) const;

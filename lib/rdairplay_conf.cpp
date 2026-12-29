@@ -339,12 +339,25 @@ void RDAirPlayConf::setSegueLength(int len) const
 
 int RDAirPlayConf::automaticSegueFade() const
 {
+  return automaticSegueFade(NULL);
+}
+
+
+int RDAirPlayConf::automaticSegueFade(bool *ok) const
+{
   QString sql=QString("select `AUTO_SEGUE_FADE` from `CYBERCOMP_AIRPLAY` ")+
     "where `STATION`='"+RDEscapeString(air_station)+"'";
   RDSqlQuery q(sql,false);
-  bool ok=false;
-  int msecs=q.first()?q.value(0).toInt(&ok):0;
-  return ok&&(msecs>=0)?msecs:1500;
+  bool valid=q.isActive();
+  int msecs=1500;
+  if(valid&&q.first()) {
+    msecs=q.value(0).toInt(&valid);
+    valid=valid&&(msecs>=0);
+  }
+  if(ok!=NULL) {
+    *ok=valid;
+  }
+  return valid ? msecs : 1500;
 }
 
 

@@ -1827,6 +1827,18 @@ void RDLogPlay::auditionStoppedData()
 
 void RDLogPlay::notificationReceivedData(RDNotification *notify)
 {
+  if(notify->type()==RDNotification::AirPlayConfType) {
+    if((notify->action()==RDNotification::ModifyAction)&&
+       (notify->id().toString()==rda->station()->name())) {
+      bool ok=false;
+      const int fade=rda->airplayConf()->automaticSegueFade(&ok);
+      if(ok) {
+        play_auto_segue_fade=fade;
+      }
+    }
+    return;
+  }
+
   RDLogLine *ll=NULL;
   RDLogLine *next_ll=NULL;
 

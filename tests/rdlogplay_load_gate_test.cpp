@@ -604,12 +604,27 @@ bool RDLogPlayLoadGateTest::CheckSaves(RDLogPlay *play) const
 bool RDLogPlayLoadGateTest::CheckFades(RDLogPlay *play,int fd) const
 {
   RDAirPlayConf *conf=rda->airplayConf();
+  RDLogPlay aux(1,play->play_event_player,false,NULL);
+  const QString station=rda->station()->name();
+  auto notify=[&](const QString &host,RDNotification::Action action) {
+    RDNotification sent(RDNotification::AirPlayConfType,action,host);
+    RDNotification received;
+    if(!received.read(sent.write())||received.id().toString()!=host) {
+      return false;
+    }
+    rda->ripc()->notificationReceived(&received);
+    return true;
+  };
   QString error;
   if(!require(play->play_auto_segue_fade==1500,"default fade")||
      !conf->setAutomaticSegueFade(725,&error)||
      !require(conf->automaticSegueFade()==725,"saved fade")||
      !require(!conf->setAutomaticSegueFade(-1,&error),"negative fade")||
-     !conf->setAutomaticSegueFade(1500,&error)) {
+     !notify("Other host!",RDNotification::ModifyAction)||
+     !notify(station,RDNotification::DeleteAction)||
+     !require(play->play_auto_segue_fade==1500&&
+              aux.play_auto_segue_fade==1500,
+              "ignore other hosts and non-modify settings notifications")) {
     return false;
   }
 
@@ -633,7 +648,6 @@ bool RDLogPlayLoadGateTest::CheckFades(RDLogPlay *play,int fd) const
     RDLogLine::StartSource source=RDLogLine::StartSegue;
     int tail=16680;
     int expected=tail;
-    play->play_auto_segue_fade=1500;
     switch(test) {
     case 0:
       expected=1500;
@@ -669,10 +683,10 @@ bool RDLogPlayLoadGateTest::CheckFades(RDLogPlay *play,int fd) const
       source=RDLogLine::StartTime;
       break;
     case 11:
-      expected=play->play_auto_segue_fade=725;
+      expected=725;
       break;
     case 12:
-      expected=play->play_auto_segue_fade=0;
+      expected=0;
       break;
     case 13:
       out->setFadedownPoint(224000,RDLogLine::LogPointer);
@@ -695,6 +709,21 @@ bool RDLogPlayLoadGateTest::CheckFades(RDLogPlay *play,int fd) const
     }
     if(!require(!deck->play_stop_timer->isActive(),"fade before CAE load")) {
       return false;
+    }
+    if(test==11||test==12) {
+      readCommands(fd);
+      const int revision=play->LineRevision();
+      const QList<unsigned> pending=play->play_pending_loads.keys();
+      if((test==12&&!conf->setAutomaticSegueFade(0,&error))||
+         !notify(station,RDNotification::ModifyAction)||
+         !require(play->play_auto_segue_fade==expected&&
+                  aux.play_auto_segue_fade==expected&&
+                  play->LineRevision()==revision&&
+                  play->play_pending_loads.keys()==pending&&
+                  out->playDeck()==deck&&readCommands(fd).isEmpty(),
+                  "live update preserves the log and deck")) {
+        return false;
+      }
     }
     play->playLoadedData(play->play_pending_loads.firstKey());
     QString commands=readCommands(fd);
@@ -719,6 +748,19 @@ bool RDLogPlayLoadGateTest::CheckFades(RDLogPlay *play,int fd) const
               commands.toUtf8().constData());
       return false;
     }
+    if(test==11&&
+       (!conf->setAutomaticSegueFade(475,&error)||
+        !notify(station,RDNotification::ModifyAction)||
+        !require(deck->play_stop_timer->isActive()&&
+                 deck->play_stop_timer->interval()==725&&
+                 readCommands(fd).isEmpty(),"running fade stays intact"))) {
+      return false;
+    }
+    if(test==12&&
+       (!conf->setAutomaticSegueFade(1500,&error)||
+        !notify(station,RDNotification::ModifyAction))) {
+      return false;
+    }
     for(int i=0;i<2;i++) {
       RDLogLine *line=play->logLine(first+i);
       play->FreePlayDeck((RDPlayDeck *)line->playDeck());
@@ -726,7 +768,6 @@ bool RDLogPlayLoadGateTest::CheckFades(RDLogPlay *play,int fd) const
       line->setStatus(RDLogLine::Finished);
     }
   }
-  play->play_auto_segue_fade=1500;
   play->remove(first,2,false);
   play->load();
   return true;

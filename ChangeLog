@@ -25285,3 +25285,7 @@
 2026-12-28
 	* Added an optional clock rule to avoid a scheduler code directly after
 	  a voice-track marker or recording, with the standard rule fallback.
+
+2026-12-29
+	* Updated Automatic Segue Fade live on the host whose RDAdmin settings
+	  were saved, without reloading its log players.

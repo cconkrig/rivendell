@@ -19,6 +19,7 @@
 //
 
 #include <QStringList>
+#include <QUrl>
 
 #include "rdnotification.h"
 
@@ -105,6 +106,10 @@ bool RDNotification::read(const QString &str)
 	  notify_id=QVariant(args[3]);
 	  break;
 
+	case RDNotification::AirPlayConfType:
+	  notify_id=QUrl::fromPercentEncoding(args[3].toUtf8());
+	  break;
+
 	case RDNotification::PypadType:
 	  notify_id=QVariant(args[3].toUInt());
 	  break;
@@ -167,6 +172,10 @@ QString RDNotification::write() const
 
   case RDNotification::LogType: 
     ret+=notify_id.toString();
+    break;
+
+  case RDNotification::AirPlayConfType:
+    ret+=QString::fromLatin1(QUrl::toPercentEncoding(notify_id.toString()));
     break;
 
   case RDNotification::PypadType: 
@@ -269,6 +278,10 @@ QString RDNotification::typeString(RDNotification::Type type)
 
   case RDNotification::ExtendedPanelButtonType:
     ret="EXTENDED_PANEL_BUTTON";
+    break;
+
+  case RDNotification::AirPlayConfType:
+    ret="AIRPLAY_CONF";
     break;
 
   case RDNotification::NullType:
